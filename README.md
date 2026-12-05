@@ -95,9 +95,10 @@ docker build -t argus:1.0.0 . && docker run --rm argus:1.0.0
 docker run --rm -p 8000:8000 argus:1.0.0 python -m argus serve --host 0.0.0.0   # the web app
 ```
 
-The Dockerfile is not run in CI. It pins the base image tag and every package, and it lints
-the policy at build time. It was not exercised on the author's machine because Docker was
-unavailable there (see Limitations).
+The Dockerfile pins the base image tag and every package, and lints the policy at build time.
+It was built and run with Docker Desktop 4.101 on Windows 11 (WSL2): the demo exits 0, prints
+the same audit head as a native run (`f3bc26cb...cbc437`), and the web app container answers on
+port 8000. It is not run in CI.
 
 ---
 
@@ -277,8 +278,7 @@ no numerical libraries: all statistics are implemented and unit-tested in `stats
   candidate. Ambiguous tokens are left alone.
 - Losing the final event of a call is undetectable unless telephony attests `expected_events`.
 - Synthetic data is not real speech. Measured accuracy is accuracy on this generator.
-- The Dockerfile was not built locally (Docker unavailable). `make run` was verified on a
-  clean clone.
+- The Dockerfile is verified by hand, not in CI. `make run` was also verified on a clean clone.
 
 See [docs/TRD.md](docs/TRD.md) for exact semantics, [docs/PRD.md](docs/PRD.md) for product
 scope, [SUBMISSION.md](SUBMISSION.md) for the write-up, and
