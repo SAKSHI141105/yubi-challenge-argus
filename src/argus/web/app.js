@@ -151,7 +151,7 @@ function renderCall(res, opts = {}) {
   const wrap = h("div", {});
   wrap.append(verdictBanner(res));
   if (!opts.drawer) wrap.append(h("div", { class: "res-actions" },
-    h("button", { class: "btn sm", onclick: () => replayInspector() }, icon(I.play), "Replay live"),
+    h("button", { class: "btn sm", onclick: () => replayInspector() }, icon(I.play), "Replay call"),
     h("button", { class: "btn sm", onclick: () => window.print() }, icon(I.print), "Export PDF")));
   if (res.ml && res.ml.recommend_review) {
     wrap.append(h("div", { class: "card find", style: "--fc:var(--unk);margin-bottom:16px" }, h("div", { class: "card-h" }, h("h2", {}, "Second opinion: review recommended"), h("span", { class: "badge warn" }, "ML")),
@@ -733,11 +733,9 @@ document.addEventListener("keydown", e => {
 
 // ================================================================ live monitor
 let LIVE_CUSTOM = null, LIVE_TOKEN = 0, LIVE_INIT = null, LIVE_SPEED = 1;
-const WAVE_N = 44;
 function initLive() {
   if (LIVE_INIT) { refreshLiveOptions(); return LIVE_INIT; }
   LIVE_INIT = (async () => {
-    const w = $("#livewave"); for (let i = 0; i < WAVE_N; i++) w.append(h("span"));
     await loadExamples();
     refreshLiveOptions();
     $("#livesrc").addEventListener("change", showWhy);
@@ -771,14 +769,19 @@ function setRule(id, st, label) {
   const p = $(".pill", row); p.className = "pill " + st; p.textContent = label;
   if (st === "FAIL") { row.classList.remove("hit"); void row.offsetWidth; row.classList.add("hit"); }
 }
-let WAVE_T = null;
-function wave(on, who) {
-  const w = $("#livewave"); clearInterval(WAVE_T);
-  w.className = "wave" + (on ? " " + who : "");
-  const bars = $$("span", w);
-  if (!on) { bars.forEach(b => b.style.height = "4px"); return; }
-  WAVE_T = setInterval(() => bars.forEach((b, i) => { const env = Math.sin(Math.PI * i / WAVE_N); b.style.height = (4 + Math.random() * 30 * env) + "px"; }), 90);
+// The strip above the transcript is a real turn timeline: one segment per event of the
+// call being replayed, coloured by speaker, with the current turn highlighted. It shows
+// no audio level, because a replay has no audio.
+function timeline(events) {
+  const w = $("#livewave"); w.innerHTML = "";
+  for (const e of events) w.append(h("span", { class: `seg ${e.tool ? "agent" : (e.speaker || "system")}`, title: `${e.tool ? "agent tool call" : e.speaker} \u00b7 ${e.local || ""}` }));
 }
+function wave(on, who, idx) {
+  const segs = $$("#livewave span");
+  if (on === null) { segs.forEach(s => s.classList.remove("done", "now")); return; }
+  segs.forEach((s, i) => { s.classList.toggle("now", on && i === idx); if (on && i < idx) s.classList.add("done"); });
+}
+const secOf = (local) => { const m = /^(\d+):(\d+):(\d+)/.exec(local || ""); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : null; };
 function pickVoices() {
   const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^en/i.test(v.lang));
   return { agent: vs[0] || null, customer: vs.find(v => v !== vs[0]) || vs[0] || null };
@@ -818,6 +821,9 @@ async function startLive() {
   $("#livemeta").textContent = `${res.meta.customer_id || "unknown customer"} · agent ${res.meta.agent_version || "?"} · ${res.meta.tz || ""}`;
   $("#liveav").textContent = "AI";
   $("#liverec").classList.add("on");
+  timeline(res.events); wave(null);
+  const t0 = secOf((res.events[0] || {}).local);
+  const clock = (e) => { const s = secOf(e.local); return s === null || t0 === null ? 0 : ((s - t0) + 86400) % 86400; };
   // when does each failing rule first show evidence?
   const firstSeq = {};
   for (const r of res.rules) if (r.status === "FAIL") firstSeq[r.id] = Math.min(...r.violations.map(x => x.seq));
@@ -837,29 +843,23 @@ async function startLive() {
   for (let i = 0; i < res.events.length; i++) {
     if (token !== LIVE_TOKEN) return;
     const e = res.events[i], who = e.tool ? "agent" : (e.speaker || "system");
-    $("#livetimer").textContent = mmss(i * 8);
-    if (who === "agent" || who === "customer") {
-      const typing = h("div", { class: `msg ${who}` }, h("div", { class: "bubble typing" }, h("i"), h("i"), h("i")));
-      stream.append(typing); stream.scrollTop = stream.scrollHeight;
-      await sleep(420 / LIVE_SPEED);
-      typing.remove();
-    }
+    $("#livetimer").textContent = mmss(clock(e));
     if (token !== LIVE_TOKEN) return;
     stream.append(bubble(e, bad[e.seq])); stream.scrollTop = stream.scrollHeight;
     if (who === "agent" || who === "customer") {
-      wave(true, who);
+      wave(true, who, i);
       const spoke = await say(e.text, who, token);
       if (!spoke) await sleep(Math.min(2600, 500 + (e.text || "").length * 28) / LIVE_SPEED);
       wave(false);
     } else await sleep(500 / LIVE_SPEED);
-    for (const [id, sq] of Object.entries(firstSeq)) if (sq === e.seq) raise(id, mmss(i * 8));
+    for (const [id, sq] of Object.entries(firstSeq)) if (sq === e.seq) raise(id, mmss(clock(e)));
   }
   if (token !== LIVE_TOKEN) return;
   for (const r of res.rules) {
     if (r.status === "PASS") setRule(r.id, "PASS", "Clear");
     else if (r.status === "UNKNOWN") setRule(r.id, "UNKNOWN", "Unresolved");
   }
-  $("#livetimer").textContent = mmss(Math.max(0, res.events.length - 1) * 8 + 4);
+  $("#livetimer").textContent = mmss(clock(res.events[res.events.length - 1] || {}));
   stream.append(h("div", { class: "live-end" }, verdictBanner(res),
     h("div", { class: "actions" }, h("button", { class: "btn sm", onclick: () => openInInspector(src.body) }, "Open in Call inspector"), h("button", { class: "btn sm", onclick: startLive }, "Replay"))));
   stream.scrollTop = stream.scrollHeight;
@@ -1059,7 +1059,7 @@ async function runLab() {
 function commands() {
   const c = Object.entries(PAGES).map(([k, v]) => ({ sec: "Go to", label: v, run: () => go(k) }));
   EXAMPLES.forEach((ex, i) => c.push({ sec: "Inspect example", label: ex.title, run: () => { go("check"); useExample(i, $$("#examples .chip")[i]); } }));
-  EXAMPLES.forEach((ex, i) => c.push({ sec: "Replay live", label: ex.title, run: () => { go("live"); initLive().then(() => { $("#livesrc").value = String(i); showWhy(); startLive(); }); } }));
+  EXAMPLES.forEach((ex, i) => c.push({ sec: "Replay call", label: ex.title, run: () => { go("live"); initLive().then(() => { $("#livesrc").value = String(i); showWhy(); startLive(); }); } }));
   c.push({ sec: "Actions", label: "Run a 5,000-call simulation", run: () => { go("fleet"); runSim(); } },
     { sec: "Actions", label: "Audit a generated batch of 1,000 calls", run: () => { go("batch"); sampleBatch(1000); } },
     { sec: "Actions", label: "Tamper test the audit log", run: () => go("proofs") },

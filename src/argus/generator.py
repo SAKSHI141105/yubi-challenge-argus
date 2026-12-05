@@ -128,6 +128,7 @@ class Generator:
         self.cfg = cfg
         self.rng = random.Random(cfg.seed)
         self.pools, self.test_pool = pools or load_pools()
+        self._asked = None
 
     # ------------------------------------------------------------- wording
     def _speaker(self, cat: str) -> str:
@@ -143,6 +144,15 @@ class Generator:
             choices = spec["seen"]
         r = self.rng
         tmpl = r.choice(choices)
+        # The customer's answer must fit the question that was asked (a PAN request
+        # gets a PAN, not a date). The draw above is kept so the random stream, and
+        # therefore every other call, is unchanged.
+        if cat == "verify_request":
+            self._asked = choices.index(tmpl)
+        elif cat == "verify_answer" and self._asked is not None:
+            answers = self.pools["verify_answer"]["seen"]
+            if len(answers) == len(self.pools["verify_request"]["seen"]):
+                tmpl = answers[self._asked]
         return tmpl.format(
             name=r.choice(FIRST_NAMES), agent=r.choice(AGENTS), company=r.choice(COMPANIES),
             amount=f"{r.randint(500, 95000):,}", date=f"{r.randint(1, 28)} {r.choice(['Jan', 'Feb', 'March', 'April'])}",

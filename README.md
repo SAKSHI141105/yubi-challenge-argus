@@ -39,7 +39,7 @@ only the Python standard library: no new dependencies, and nothing leaves the ma
 |---|---|
 | **Overview** | The home dashboard: calls verified, violation rate with its confidence interval, review queue, open incidents (regressions, live alarms, calls waiting for a person) and a per-rule health table. Click anything to open the evidence. |
 | **Review queue** | Where the calls the engine could not prove compliant go. Sorted by urgency (damaged data and critical rules first). A reviewer opens a call, reads the evidence and presses `1` confirm violation, `2` mark compliant or `3` escalate, then jumps to the next call (`J`/`K` to move). Every decision is appended to a SHA-256 hash-chained decision log that records the verdict hash and policy hash it was decided against, and can be verified or downloaded. |
-| **Live monitor** | Replays a call turn by turn, like a supervisor watching it live. Each guardrail starts as "Watching" and flips to **Breach** the moment its evidence appears, with an incident log and a verdict at the end. Optional text-to-speech reads the call aloud (browser voices, nothing leaves the machine). |
+| **Live monitor** | Replays a stored or simulated call turn by turn through the same streaming monitors (it is not connected to a phone line). Each guardrail starts as "Watching" and flips to **Breach** the moment its evidence appears, with an incident log and a verdict at the end. Optional text-to-speech reads the call aloud (browser voices, nothing leaves the machine). |
 | **Call inspector** | Paste a conversation (`Agent:` / `Customer:` / `System:` / `Tool: name {json}`), set the time zone, start time and do-not-call flag. You get the verdict, the broken rules with the reason, a chat view with the offending line highlighted, the intents on every line, a sealed receipt, and a print-ready PDF export. Eight examples cover every verdict. |
 | **Batch audit** | Drop a `.jsonl` or `.csv` file (any event order). Filter and search, open any call, and download the verdicts and the hash-chained audit log. |
 | **Analytics** | Simulate up to 20,000 calls with known ground truth: rates with exact intervals, accuracy on unseen wording, the version-regression test, the live CUSUM alarm and the ML second opinion's effect. |
@@ -97,7 +97,7 @@ docker run --rm -p 8000:8000 argus:1.0.0 python -m argus serve --host 0.0.0.0   
 
 The Dockerfile pins the base image tag and every package, and lints the policy at build time.
 It was built and run with Docker Desktop 4.101 on Windows 11 (WSL2): the demo exits 0, prints
-the same audit head as a native run (`f3bc26cb...cbc437`), and the web app container answers on
+the same audit head as a native run (`6bd257e3...291e5f4`), and the web app container answers on
 port 8000. It is not run in CI.
 
 ---

@@ -19,7 +19,7 @@
     <nav class="nav" id="nav">
       <div class="grp">Monitor</div>
       <button data-page="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
-      <button data-page="live"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>Live monitor<span class="dot-live"></span></button>
+      <button data-page="live"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>Live monitor</button>
       <button data-page="review"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M16 17l2 2 3.5-4"/></svg>Review queue<span class="count" id="navq"></span></button>
       <div class="grp">Investigate</div>
       <button data-page="check"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8 3.4-3.6"/></svg>Call inspector</button>
@@ -65,7 +65,7 @@
       <!-- LIVE MONITOR -->
       <section class="page" id="page-live">
         <div class="phead"><div><h1>Live monitor</h1>
-          <p>Watch the guardrails work on a call as it happens. Each rule is a streaming monitor; it lights up the moment the evidence arrives.</p></div></div>
+          <p>Replays a call turn by turn through the same streaming monitors that would watch live traffic. Each rule lights up at the turn where its evidence appears. This page replays a stored or simulated call; it is not connected to a phone line.</p></div></div>
         <div class="live">
           <div class="card live-ctl">
             <div class="card-h"><h2>Call source</h2></div>
@@ -74,17 +74,17 @@
             <p class="hint" id="livewhy"></p>
             <div class="seg" id="livespeed" role="group" aria-label="Playback speed"><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
             <label class="toggle"><input type="checkbox" id="livevoice"> Speak the call aloud</label>
-            <div class="actions" style="margin-top:14px"><button class="btn primary" id="livestart"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Start call</button><button class="btn" id="livestop" disabled>Stop</button></div>
-            <p class="hint" style="margin-top:14px">Tip: write your own call in <a href="#check">Call inspector</a> and press <b>Replay live</b>.</p>
+            <div class="actions" style="margin-top:14px"><button class="btn primary" id="livestart"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Start replay</button><button class="btn" id="livestop" disabled>Stop</button></div>
+            <p class="hint" style="margin-top:14px">Tip: write your own call in <a href="#check">Call inspector</a> and press <b>Replay call</b>.</p>
           </div>
           <div class="card phone">
             <div class="phone-h">
               <div class="avatar" id="liveav">AI</div>
-              <div><b id="livetitle">No active call</b><div class="hint" id="livemeta" style="margin:0">Pick a scenario and press Start call</div></div>
-              <div class="phone-r"><span class="rec" id="liverec">LIVE</span><span class="mono" id="livetimer">00:00</span></div>
+              <div><b id="livetitle">No active call</b><div class="hint" id="livemeta" style="margin:0">Pick a scenario and press Start replay</div></div>
+              <div class="phone-r"><span class="rec" id="liverec" title="A replay of a stored call: nothing here is connected to a phone line">REPLAY</span><span class="mono" id="livetimer">00:00</span></div>
             </div>
             <div class="wave" id="livewave" aria-hidden="true"></div>
-            <div class="stream" id="livestream"><div class="stream-empty">Transcript appears here as the call progresses.</div></div>
+            <div class="stream" id="livestream"><div class="stream-empty">Transcript appears here as the replay progresses.</div></div>
           </div>
           <div class="live-side">
             <div class="card"><div class="card-h"><h2>Guardrails</h2><span class="hint" id="livecount" style="margin:0"></span></div><div id="liverules" class="grl"></div></div>
@@ -119,7 +119,7 @@
               <input id="expected" type="number" min="0" placeholder="Leave empty if unknown">
               <p class="hint">If this disagrees with the number of lines, an event was lost in transit and the call cannot pass.</p></div>
             </details>
-            <div class="actions" style="margin-top:16px"><button class="btn primary grow" id="verify">Verify call</button><button class="btn" id="toLive" title="Replay this call in the live monitor">Replay live</button></div>
+            <div class="actions" style="margin-top:16px"><button class="btn primary grow" id="verify">Verify call</button><button class="btn" id="toLive" title="Replay this call turn by turn in the Live monitor">Replay call</button></div>
             <div id="checkerr"></div>
           </div>
           <div id="result">

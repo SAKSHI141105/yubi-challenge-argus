@@ -271,8 +271,9 @@ tbody tr.click:hover{background:var(--surface2)}
 .rec.on{color:var(--fail)}.rec.on::before{background:var(--fail);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
 .wave{height:46px;display:flex;align-items:center;justify-content:center;gap:3px;border-bottom:1px solid var(--line);background:var(--surface2)}
-.wave span{width:3px;height:4px;border-radius:2px;background:var(--faint);transition:height .12s}
-.wave.agent span{background:var(--ink2)}.wave.customer span{background:var(--accent)}
+.wave span{flex:1;max-width:28px;height:8px;border-radius:3px;background:var(--line2);transition:background .2s,height .2s}
+.wave span.done{background:var(--faint)}
+.wave span.now{height:14px}.wave span.agent.now{background:var(--ink2)}.wave span.customer.now{background:var(--accent)}.wave span.system.now,.wave span.tool.now{background:var(--muted)}
 .stream{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:640px}
 .stream-empty{margin:auto;color:var(--faint);font-size:13px}
 .stream .msg{animation:pop .22s ease-out}
