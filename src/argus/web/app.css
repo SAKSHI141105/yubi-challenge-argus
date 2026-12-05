@@ -408,3 +408,5 @@ tbody tr.click:hover{background:var(--surface2)}
   .card,.verdict{box-shadow:none;break-inside:avoid}
   body{background:#fff;color:#000}
 }
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
