@@ -1,0 +1,6 @@
+.venv
+.git
+out
+.mutants
+**/__pycache__
+*.pyc
