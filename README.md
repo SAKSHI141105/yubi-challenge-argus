@@ -299,7 +299,8 @@ host it with real call data.
   still goes to review. Its phrases were drafted by an AI assistant and are not reviewed by a native
   speaker, so treat it as a working example of adding a language, not a validated Hindi model. Add
   another language the same way: a phrase file that `include`s the English one.
-- The Dockerfile is verified by hand, not in CI. `make run` was also verified on a clean clone.
+- GitHub Actions (`.github/workflows/ci.yml`) runs the tests on Python 3.12 and builds and runs the Docker
+  image on every push; the first run passed in 1m28s. `make run` was also verified on a clean clone.
 
 See [docs/TRD.md](docs/TRD.md) for exact semantics, [docs/PRD.md](docs/PRD.md) for product
 scope, [SUBMISSION.md](SUBMISSION.md) for the write-up, and
