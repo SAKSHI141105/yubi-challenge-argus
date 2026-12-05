@@ -109,15 +109,62 @@ class Lexicon:
     min_token_len: int
     no_fuzz: frozenset
     digest: str
+    languages: frozenset = frozenset()   # extra languages this lexicon covers, e.g. {"hi"}
 
     def intent_speakers(self) -> dict[str, frozenset]:
         return {name: it.speakers for name, it in self.intents.items()}
 
 
-def load_lexicon(path: str | Path) -> Lexicon:
+def _read_merged(path: Path, seen: tuple = ()) -> dict:
+    """Read a lexicon file; an optional top-level ``include: [file, ...]`` pulls in
+    other lexicons first (paths relative to this file). Intents with the same
+    name get their phrases appended (speakers/negatable come from the first
+    definition), negators and no_fuzz are unioned. Used to add a language
+    without touching the frozen English file."""
+    path = Path(path).resolve()
+    if path in seen:
+        raise LexiconError(f"lexicon include cycle at {path}")
     with open(path, "r", encoding="utf-8") as fh:
         raw = yaml.safe_load(fh)
-    return lexicon_from_dict(raw)
+    if not isinstance(raw, dict) or "include" not in raw:
+        return raw
+    inc = raw.pop("include")
+    if not isinstance(inc, list) or not all(isinstance(x, str) for x in inc):
+        raise LexiconError("lexicon: include must be a list of file names")
+    merged: dict = {}
+    for name in inc:
+        merged = _merge(merged, _read_merged(path.parent / name, seen + (path,)))
+    return _merge(merged, raw)
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    if not base:
+        return extra
+    out = {**base, **{k: v for k, v in extra.items() if k not in ("intents", "negators", "no_fuzz", "languages")}}
+    for key in ("negators", "no_fuzz", "languages"):
+        out[key] = list(dict.fromkeys([*(base.get(key) or []), *(extra.get(key) or [])]))
+    intents = {k: dict(v) for k, v in (base.get("intents") or {}).items()}
+    for name, spec in (extra.get("intents") or {}).items():
+        if name in intents and isinstance(spec, dict):
+            have = {tuple(c[0]) for c in (split_clauses(p) for p in intents[name].get("phrases", [])
+                                          if isinstance(p, str)) if len(c) == 1}
+            merged = list(intents[name].get("phrases", []))
+            for p in spec.get("phrases", []):   # skip phrases that normalise to one already present
+                key = split_clauses(p) if isinstance(p, str) else None
+                if key and len(key) == 1 and tuple(key[0]) in have:
+                    continue
+                if key and len(key) == 1:
+                    have.add(tuple(key[0]))
+                merged.append(p)
+            intents[name]["phrases"] = merged
+        else:
+            intents[name] = spec
+    out["intents"] = intents
+    return out
+
+
+def load_lexicon(path: str | Path) -> Lexicon:
+    return lexicon_from_dict(_read_merged(Path(path)))
 
 
 def lexicon_from_dict(raw: object) -> Lexicon:
@@ -154,6 +201,7 @@ def lexicon_from_dict(raw: object) -> Lexicon:
             out.add(toks[0])
         return frozenset(out)
 
+    languages = frozenset(x for x in (raw.get("languages") or []) if isinstance(x, str))
     negators = _word_list("negators")
     no_fuzz = _word_list("no_fuzz")
 
@@ -208,8 +256,10 @@ def lexicon_from_dict(raw: object) -> Lexicon:
         },
         sort_keys=True,
     )
+    if languages:  # only when present, so the default English digest is unchanged
+        canonical += json.dumps(sorted(languages))
     digest = hashlib.sha256(canonical.encode()).hexdigest()
-    return Lexicon(intents, negators, window, min_len, no_fuzz, digest)
+    return Lexicon(intents, negators, window, min_len, no_fuzz, digest, languages)
 
 
 class Tagger:

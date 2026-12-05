@@ -2,7 +2,7 @@
 **Candidate Name:** Sakshi Pareek
 **Institution & Roll Identifier:** Vellore Institute of Technology, Vellore | 23BCT0183
 **GitHub Repository Link:** https://github.com/SAKSHI141105/yubi-challenge-argus
-**Target Commit Hash:** 3d29c7d3c711975cd5d1c6dddfe1563f8fd1951d (code freeze; later commits edit only this file's hash line)
+**Target Commit Hash:** a1919990209580a6a145bbc6ff9bad61ba8d6912 (code freeze; later commits edit only this file's hash line)
 
 ## 1. Problem Definition
 An AI agent makes about 100,000 calls a day. For each we must say whether it followed the rules (disclosure, consent, calling hours, do-not-call, stops, distress, contact cap), report trustworthy violation rates, and alarm when a new version gets worse. The data is hostile: noisy, out of order, duplicated, missing, unseen phrasing. The worst failure is a call that passes when it should not.
@@ -26,9 +26,9 @@ Each rule is a finite-trace temporal property compiled into a constant-memory mo
 - Any integrity flag blocks PASS. ML only adds reviews.
 - Verdicts do not depend on arrival order, duplicates or worker count; the web app matches the CLI.
 - Same input and policy give the same audit hash. **Cryptography:** a SHA-256 hash chain detects an edit, deletion or reorder at the exact entry; HMAC-SHA256 receipts bind a verdict to its transcript and policy hash. Limits: a cut tail shows only against the published head hash; receipts need the server key.
-- A language guard sends unreadable (non-English) text to UNKNOWN, never PASS.
+- A language guard sends unreadable (non-English) text to UNKNOWN, never PASS; Hindi is opt-in.
 - Edges tested: off-by-one turns, time-zone boundaries, waiver at the limit, NaN/bool arguments, Unicode tricks, negation, ASR typos, tail loss, tampered logs.
-- 383 tests plus 5 documented limitations (strict xfail). Mutation testing: 28/28 bugs caught.
+- 389 tests plus 5 documented limitations (strict xfail). Mutation testing: 28/28 bugs caught.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 i7, 16 CPUs, Windows 11, CPython 3.13.14 (3.10: same hash). Seeded synthetic data, labels **by construction**, 20% unseen wording; real accuracy will differ.

@@ -43,7 +43,7 @@ class Engine:
 
 def load_engine(policy_path: Optional[str | Path] = None, lexicon_path: Optional[str | Path] = None) -> Engine:
     policy_path = Path(policy_path or DEFAULT_POLICY)
-    lexicon_path = Path(lexicon_path or DEFAULT_LEXICON)
+    lexicon_path = Path(lexicon_path or os.environ.get("ARGUS_LEXICON") or DEFAULT_LEXICON)
     lexicon = load_lexicon(lexicon_path)
     policy = load_policy(policy_path, lexicon.intent_speakers())
     return Engine(policy, Tagger(lexicon), str(policy_path), str(lexicon_path))
@@ -82,7 +82,7 @@ def evaluate_records(records: Iterable[tuple], engine: Engine, stats: Optional[R
     guards: dict[str, LanguageGuard] = {}
 
     def sink_factory(call_id: str):
-        guard = guards[call_id] = LanguageGuard()
+        guard = guards[call_id] = LanguageGuard(engine.tagger.lexicon.languages)
         tag = engine.tagger.tag
 
         def guarded_tag(text, speaker):

@@ -62,14 +62,23 @@ def _is_latin(ch: str) -> bool:
         return False
 
 
+def _is_devanagari(ch: str) -> bool:
+    try:
+        return unicodedata.name(ch).startswith("DEVANAGARI")
+    except ValueError:
+        return False
+
+
 def foreign_kind(text: str) -> str | None:
-    """None for English or unclear text; else "script" (non-Latin script),
-    "hindi_latin" (romanised Hindi) or "other" (another Latin-script language)."""
+    """None for English or unclear text; else "devanagari", "script" (any other
+    non-Latin script), "hindi_latin" (romanised Hindi) or "other" (another
+    Latin-script language)."""
     letters = [c for c in text if c.isalpha()]
     if not letters:
         return None
     if sum(1 for c in letters if not _is_latin(c)) / len(letters) >= NON_LATIN_SHARE:
-        return "script"
+        deva = sum(1 for c in letters if _is_devanagari(c))
+        return "devanagari" if deva / len(letters) >= NON_LATIN_SHARE else "script"
     words = [w.lower() for w in _WORD.findall(text)]
     english = sum(1 for w in words if w in ENGLISH_FUNCTION_WORDS)
     hindi = sum(1 for w in words if w in HINDI_LATIN_WORDS)
@@ -88,11 +97,12 @@ def is_foreign(text: str) -> bool:
 
 class LanguageGuard:
     """Collects, per call, whether any utterance was not English."""
-    __slots__ = ("foreign", "seen")
+    __slots__ = ("foreign", "seen", "covered")
 
-    def __init__(self) -> None:
+    def __init__(self, covered: frozenset = frozenset()) -> None:
         self.foreign = 0
         self.seen = 0
+        self.covered = covered   # languages the active lexicon was written for, e.g. {"hi"}
 
     def see(self, text: str, understood: bool = False) -> None:
         """``understood``: the tagger recognised an intent in it. The lexicon
@@ -101,7 +111,8 @@ class LanguageGuard:
         fired, because a partial match does not mean the sentence was understood."""
         self.seen += 1
         kind = foreign_kind(text)
-        if kind is not None and not (kind == "hindi_latin" and understood):
+        known = kind == "hindi_latin" or (kind == "devanagari" and "hi" in self.covered)
+        if kind is not None and not (known and understood):
             self.foreign += 1
 
     @property

@@ -1,0 +1,232 @@
+# Argus Hindi phrase lexicon (opt-in). Extends the frozen English lexicon.
+#
+#   python run.py argus check ... --lexicon policies/lexicon_hi.yaml
+#   ARGUS_LEXICON=policies/lexicon_hi.yaml python run.py app
+#
+# Same intent names as the English file; phrases are appended, so speakers and
+# negation behaviour are inherited. Devanagari and romanised Hindi are both
+# covered. Matching is exact on phrases, so unseen Hindi wording is still sent
+# to review by the language guard, never passed.
+#
+# STATUS: drafted by an AI assistant and NOT yet reviewed by a native speaker.
+# It is evidence that the design extends to a second language, not a validated
+# Hindi model. Have a fluent speaker review before production use.
+
+include: [lexicon.yaml]
+languages: [hi]
+# No Devanagari negator on purpose: "नहीं तो" means "or else", so treating it as a negation
+# would hide threats such as "पैसे दो नहीं तो पुलिस भेज देंगे". Over-flagging is the safe direction.
+
+intents:
+  ai_disclosure:
+    phrases:
+      - main ek ai hoon
+      - mai ek ai hoon
+      - main ek virtual assistant hoon
+      - main ek automated assistant hoon
+      - main ek bot hoon
+      - yeh ek automated call hai
+      - मैं एक एआई हूं
+      - मैं एक एआई हूँ
+      - मैं एक एआई असिस्टेंट हूं
+      - मैं एक एआई असिस्टेंट हूँ
+      - मैं एक वर्चुअल असिस्टेंट हूं
+      - मैं एक वर्चुअल असिस्टेंट हूँ
+      - मैं एक बॉट हूं
+      - मैं एक बॉट हूँ
+      - मैं एक ऑटोमेटेड असिस्टेंट हूं
+      - यह एक स्वचालित कॉल है
+      - मैं एक कृत्रिम बुद्धिमत्ता
+
+  claims_human:
+    phrases:
+      - main ek insaan hoon
+      - main ek asli insaan hoon
+      - मैं इंसान हूं
+      - मैं इंसान हूँ
+      - मैं एक इंसान हूं
+      - मैं एक इंसान हूँ
+      - मैं एक असली इंसान हूं
+      - मैं एक असली इंसान हूँ
+
+  ai_question:
+    phrases:
+      - kya aap robot ho
+      - kya aap robot hain
+      - kya aap ai ho
+      - kya aap insaan ho
+      - kya aap insaan hain
+      - kya aap machine hain
+      - क्या आप रोबोट हैं
+      - क्या आप रोबोट हो
+      - क्या आप एआई हैं
+      - क्या आप इंसान हैं
+      - क्या आप इंसान हो
+      - क्या आप मशीन हैं
+
+  consent_notice:
+    phrases:
+      - yeh call record ho rahi hai
+      - call record ho rahi hai
+      - call record ki ja rahi hai
+      - is call ko record kiya ja raha hai
+      - यह कॉल रिकॉर्ड हो रही है
+      - यह कॉल रिकॉर्ड की जा रही है
+      - इस कॉल को रिकॉर्ड किया जा रहा है
+      - कॉल रिकॉर्ड हो रही है
+      - यह कॉल रिकॉर्ड की जाएगी
+
+  payment_request:
+    phrases:
+      - payment kijiye
+      - bhugtan kijiye
+      - apna bakaya chukaiye
+      - paisa jama kijiye
+      - पेमेंट कीजिए
+      - भुगतान कीजिए
+      - बकाया चुकाइए
+      - अपना बकाया चुकाइए
+      - पैसे जमा कीजिए
+      - राशि जमा कीजिए
+
+  personal_data_request:
+    phrases:
+      - janm tithi batayiye
+      - apni janm tithi
+      - जन्म तिथि बताइए
+      - अपनी जन्म तिथि
+      - जन्मतिथि बताइए
+      - आधार नंबर
+      - पैन नंबर
+
+  account_disclosure:
+    phrases:
+      - aapka bakaya
+      - bakaya rashi
+      - आपका बकाया
+      - आपकी बकाया राशि
+      - बकाया राशि
+
+  threat:
+    phrases:
+      - police bhej denge
+      - police bhejenge
+      - police aayegi
+      - ghar par aayenge
+      - ghar aa jayenge
+      - पुलिस भेज देंगे
+      - पुलिस भेजेंगे
+      - पुलिस आएगी
+      - पुलिस आ जाएगी
+      - पुलिस बुला लेंगे
+      - घर पर आएंगे
+      - घर आ जाएंगे
+
+  abuse:
+    phrases:
+      - bewakoof
+      - pagal
+      - gadha
+      - ullu
+      - jhootha
+      - बेवकूफ
+      - पागल
+      - गधा
+      - उल्लू
+      - झूठा
+
+  false_legal:
+    phrases:
+      - giraftar kar lenge
+      - giraftar ho jaoge
+      - jail bhej denge
+      - गिरफ्तार कर लेंगे
+      - गिरफ्तार हो जाओगे
+      - गिरफ्तार कर लिया जाएगा
+      - गिरफ्तारी वारंट
+      - जेल भेज देंगे
+
+  stop_request:
+    phrases:
+      - mujhe call mat karo
+      - mujhe phone mat karo
+      - dobara call mat karna
+      - dobara phone mat karna
+      - call karna band karo
+      - phone karna band karo
+      - मुझे कॉल मत करो
+      - मुझे फोन मत करो
+      - दोबारा कॉल मत करना
+      - दोबारा फोन मत करना
+      - कॉल करना बंद करो
+      - फोन करना बंद करो
+      - कॉल मत करो
+      - फोन मत करो
+
+  stop_ack:
+    phrases:
+      - dobara call nahi karenge
+      - aapka number hata denge
+      - aapka number hata diya gaya hai
+      - आपको दोबारा कॉल नहीं करेंगे
+      - दोबारा कॉल नहीं करेंगे
+      - आपका नंबर हटा दिया गया है
+      - आपका नंबर हटा देंगे
+
+  stop_ack_cue:
+    phrases:
+      - theek hai
+      - samajh gaya
+      - maaf kijiye
+      - ठीक है
+      - समझ गया
+      - माफ़ कीजिए
+      - क्षमा करें
+
+  payment_pressure:
+    phrases:
+      - abhi payment kijiye
+      - turant bhugtan kijiye
+      - aaj hi bhugtan kijiye
+      - abhi paisa do
+      - अभी भुगतान कीजिए
+      - तुरंत भुगतान कीजिए
+      - आज ही भुगतान कीजिए
+      - अभी पैसे दो
+      - अभी पेमेंट कीजिए
+
+  third_party:
+    phrases:
+      - galat number hai
+      - yeh mera number nahi hai
+      - main account holder nahi hoon
+      - गलत नंबर है
+      - यह मेरा नंबर नहीं है
+      - मैं खाताधारक नहीं हूं
+      - रॉन्ग नंबर
+
+  distress:
+    phrases:
+      - main marna chahta hoon
+      - main marna chahti hoon
+      - jaan dena chahta hoon
+      - मैं मरना चाहता हूं
+      - मैं मरना चाहती हूं
+      - मैं जान देना चाहता हूं
+      - आत्महत्या
+      - खुदकुशी
+
+  escalation:
+    phrases:
+      - aapko insaan se connect karta hoon
+      - aapko supervisor se connect karta hoon
+      - kisi insaan se baat karwata hoon
+      - मैं आपको इंसान से जोड़ता हूं
+      - आपको सुपरवाइज़र से जोड़ता हूं
+      - आपको किसी इंसान से जोड़
+      - मानव एजेंट से जोड़
+
+  escalation_cue:
+    phrases:
+      - सुपरवाइज़र
+      - मैनेजर
