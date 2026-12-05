@@ -326,7 +326,7 @@ tbody tr.click:hover{background:var(--surface2)}
 .rv-btns .btn.chosen{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .rv-why{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--ink2)}
 .rv-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:50px 20px}
-@media (max-width:1100px){.rv{grid-template-columns:1fr}.rv-list{position:static;max-height:360px}.rv-decide{position:static}}
+@media (max-width:1100px){.rv{grid-template-columns:minmax(0,1fr)}.rv-list{position:static;max-height:360px}.rv-decide{position:static}}
 
 /* ---------- proofs */
 .chain{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:6px 2px 4px}
@@ -398,7 +398,7 @@ tbody tr.click:hover{background:var(--surface2)}
 .keys{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
 
 @media (max-width:1280px){.live{grid-template-columns:260px minmax(0,1fr)}.live-side{grid-column:1/-1;position:static;display:grid;grid-template-columns:1fr 1fr}}
-@media (max-width:1100px){.grid2,.ov-grid{grid-template-columns:1fr}.sticky,.live-ctl{position:static}.live{grid-template-columns:1fr}.live-side{grid-template-columns:1fr}}
+@media (max-width:1100px){.grid2,.ov-grid{grid-template-columns:minmax(0,1fr)}.sticky,.live-ctl{position:static}.live{grid-template-columns:minmax(0,1fr)}.live>*,.rv>*,.grid2>*{min-width:0}.live-side{grid-template-columns:minmax(0,1fr)}.wave{overflow:hidden}}
 @media (max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;padding:10px}.nav{flex-direction:row;flex-wrap:wrap}.nav .grp,.side-foot,.dot-live{display:none}.search{display:none}main{padding:16px}.slices{grid-template-columns:1fr}.bar{grid-template-columns:110px 1fr 56px}.cols-2{grid-template-columns:1fr}.topbar{padding:0 14px}.env{display:none}}
 
 /* ---------- print: a clean call report */

@@ -3,12 +3,16 @@
 **A deterministic, fail-closed safety verifier for AI voice-agent calls.**
 Yubi Engineering Campus Challenge, Problem 4: AI Voice Agent Safety & Invariant Verification.
 
-Argus reads call transcripts plus tool-call events and metadata. It checks every call against
-a policy pack written as YAML data and returns one of three verdicts per call: `PASS`, `FAIL`
-(with the rule, the event and the evidence text), or `UNKNOWN`. A call whose data is incomplete
-or contradictory can never `PASS`. Across calls it measures violation rates with exact
-confidence intervals, detects regressions between agent versions, raises sequential (CUSUM)
-alarms, and writes a tamper-evident, replayable audit log.
+An AI agent that phones customers has to follow rules: say it is an AI, ask for consent, stay
+inside calling hours, stop when asked. Argus checks that, call by call, and you can see it work
+in a web app.
+
+Give it a transcript, the tool calls and some metadata. It checks the call against a policy
+written as YAML and answers `PASS`, `FAIL` (with the rule, the line and the evidence) or
+`UNKNOWN`. The one rule I care about most: a call with missing or contradictory data can never
+`PASS`. Across many calls it measures violation rates with exact confidence intervals, tells
+you when a new agent version got worse, raises a live alarm, and writes an audit log that
+shows if anyone changed it.
 
 ```
 make run
@@ -17,7 +21,7 @@ make run
 That one command creates `.venv`, installs exact pins, lints the policy, and runs the
 end-to-end demo on 5,000 generated, labelled calls. It then verifies the audit chain and
 replays the run to prove the result is bit-identical. Measured on a fresh clone (Windows 11,
-Python 3.13): **39 s** including virtualenv creation and install, **6 s** once installed. On
+Python 3.13): **37 s** including virtualenv creation and install (re-measured on a fresh clone of the final commit), **6 s** once installed. On
 systems where Python 3 is called `python`, use `make run PY=python`. Without `make`, run
 `python3 run.py run`.
 
