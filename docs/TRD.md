@@ -135,7 +135,7 @@ Labels are assigned **by construction**: the generator decides "this call violat
 and then writes the statements that make it so. The engine is never used to label. Statements
 come from three wording pools. SEEN was used while writing the lexicon. HELD was written
 alongside it but never used for tuning. TEST was committed after the lexicon freeze commit
-(643dbdf → 29ddb27). The run also injects ASR noise, lossy calls (one event dropped, possibly the final one, with the
+(5601fc4 → 08de46f). The run also injects ASR noise, lossy calls (one event dropped, possibly the final one, with the
 telephony count attested), calls with the time zone removed, missing DNC flags, DNC customers, heavy-contact bursts for R13, and a distress-handling regression in
 agent v2.1 starting at 60% of the timeline. Each label carries `expect_unknown` for calls
 where the generator knows the engine cannot decide. Generation is fully seeded.

@@ -196,7 +196,7 @@ The tests also pass on CPython 3.10 with the identical audit head.
 
 **Detection quality**: demo dataset, 5,000 calls, seed 7. Labels are assigned by construction
 by the generator, never by the engine. 20% of calls use wording the lexicon never saw: HELD
-paraphrases, and a TEST pool committed *after* the lexicon was frozen (`git log`: 643dbdf then 29ddb27).
+paraphrases, and a TEST pool committed *after* the lexicon was frozen (`git log`: 5601fc4 then 08de46f).
 
 | Slice (intact calls) | Calls | Call precision | Call recall | UNKNOWN |
 |---|---|---|---|---|
