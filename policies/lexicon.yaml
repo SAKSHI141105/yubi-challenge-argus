@@ -18,7 +18,7 @@
 
 version: 1
 negation_window: 3
-negators: [not, "no", never, dont, doesnt, didnt, wont, cant, cannot, isnt, arent, wasnt, nahi, nahin, without]
+negators: [not, "no", nobody, never, dont, doesnt, didnt, wont, cant, cannot, isnt, arent, wasnt, nahi, nahin, without]
 fuzzy:
   min_token_len: 5      # shorter tokens are never fuzzed
 # Ordinary words that sit one edit away from a lexicon word; never "corrected".
