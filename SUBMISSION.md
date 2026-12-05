@@ -36,7 +36,7 @@ i7, 16 CPUs, Windows 11, CPython 3.13.14. Seeded synthetic data, labels **by con
 - 0 of 132 damaged calls passed. Miss rate among PASS calls: 0 of 300 sampled, at most 0.99% (95%).
 - Injected regression: only R12 flagged (Fisher p = 1.1e-8); live alarm at 70.9% of the period (true change at 60%).
 - ML: flags 44 of 106 unseen-wording calls with a violation the rules missed (95% CI 32–52%), and 1 of 2,445 clean calls.
-- Real text: 4,005 real transcripts, no speaker labels. Recording notices 20 of 20 correct, recall about 60%; payment detection 0 of 20 (Medicare cards). See `docs/REAL_DATA.md`.
+- Real text: 4,005 real transcripts, no speaker labels. Recording notices 20 of 20 correct, recall about 55-60%; payment detection 0 of 20 (Medicare cards). See `docs/REAL_DATA.md`.
 - 100,000 calls: 2,700 calls/s on one process, 13,113 on 16. Latency p50 212 µs, p99 433 µs.
 
 ## 7. Trade-Off Analysis & Scalability Limits

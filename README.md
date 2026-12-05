@@ -221,8 +221,9 @@ paraphrases, and a TEST pool committed *after* the lexicon was frozen (`git log`
   and recall at 100%.
 - **Real text check** ([docs/REAL_DATA.md](docs/REAL_DATA.md)): the tagger was run on 4,005 real outbound call
   transcripts (CallCenterEN, CC BY-NC 4.0; no speaker labels, so no call verdicts). Recording-notice matches were
-  20 of 20 correct but recall was about 60%; payment detection was 0 of 20 because "card number" meant a Medicare
-  card. Read by one reviewer (the AI assistant), small samples. The lexicon was not changed afterwards.
+  20 of 20 correct but recall was about 55-60%; payment detection was 0 of 20 because "card number" meant a Medicare
+  card. Judged by two AI reviewers (second one blind, 94% agreement), small samples; no human review yet. The
+  lexicon was not changed afterwards.
   Reproduce with `python tools/real_text_scan.py <folder>`; the data is not included.
 
 **Throughput**: 100,000 calls, 1,205,587 events, 137.8 MB JSONL, read from disk, parsed,
