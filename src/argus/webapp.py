@@ -142,6 +142,9 @@ class Studio:
         self.review_lines: list[str] = []      # human decisions, as a hash-chained log
         self.review_head = GENESIS
         self.review_decided: dict[str, str] = {}
+        self._sim_lock = threading.Lock()
+        self._sim_key = None
+        self._sim_result = None
         threading.Thread(target=self._train_ml, daemon=True).start()
 
     def _train_ml(self) -> None:
@@ -343,6 +346,19 @@ class Studio:
         return self.explain_call(call, v, b["engine"])
 
     def simulate(self, body: dict) -> dict:
+        """The default demo run is computed once per policy and then reused, so the
+        first page load does not pay for it again (serve() warms it at startup)."""
+        key = (body.get("calls", 5000), body.get("seed", 7), body.get("unseen_share", 0.2),
+               body.get("regression", True), id(self.engine))
+        if key[:4] != (5000, 7, 0.2, True):
+            return self._simulate(body)
+        with self._sim_lock:
+            if self._sim_key != key or self._sim_result["batch"]["batch"] not in self.batches:
+                self._sim_result = self._simulate(body)
+                self._sim_key = key
+            return self._sim_result
+
+    def _simulate(self, body: dict) -> dict:
         try:
             n = max(100, min(MAX_SIM_CALLS, int(body.get("calls", 5000))))
             seed = int(body.get("seed", 7))
@@ -610,6 +626,7 @@ def make_handler(studio: Studio):
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     studio = Studio()
+    threading.Thread(target=studio.simulate, args=({},), daemon=True).start()  # warm the demo workspace
     httpd = ThreadingHTTPServer((host, port), make_handler(studio))
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
     print(f"Argus Studio running at http://{shown}:{port}  (Ctrl+C to stop)", flush=True)
