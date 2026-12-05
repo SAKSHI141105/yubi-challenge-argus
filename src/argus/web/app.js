@@ -556,8 +556,9 @@ async function loadOverview(force) {
   if (!force && !OV_DIRTY && out.childElementCount) return;
   if (!LAST_SIM || force) {
     out.innerHTML = "";
-    out.append(h("div", { class: "tiles" }, [1, 2, 3, 4, 5, 6].map(() => h("div", { class: "tile" }, h("span", { class: "sk", style: "width:50%" }), h("span", { class: "sk", style: "width:70%;height:20px;margin-top:10px" }), h("span", { class: "sk", style: "width:40%" })))),
+    out.append(h("div", { class: "tiles six" }, [1, 2, 3, 4, 5, 6].map(() => h("div", { class: "tile" }, h("span", { class: "sk", style: "width:50%" }), h("span", { class: "sk", style: "width:70%;height:20px;margin-top:10px" }), h("span", { class: "sk", style: "width:40%" })))),
       h("div", { class: "ov-grid" }, h("div", { class: "card skel-card" }, h("span", { class: "sk", style: "width:30%" }), h("span", { class: "sk" }), h("span", { class: "sk", style: "width:80%" })), h("div", { class: "card skel-card" }, h("span", { class: "sk", style: "width:30%" }), h("span", { class: "sk" }))));
+    out.prepend(h("p", { class: "muted", id: "ovwait", role: "status" }, "Preparing the demo workspace: verifying 5,000 simulated calls on this machine. This takes a few seconds."));
     try { await (SIM_PENDING || simulate({ calls: 5000, seed: 7, unseen_share: 0.2, regression: true })); }
     catch (e) { out.innerHTML = ""; out.append(h("div", { class: "err" }, "Could not load the workspace: " + e.message)); return; }
   }
@@ -571,7 +572,7 @@ function renderOverview(d) {
   if (!RV) $("#navq").textContent = st.status.UNKNOWN || "";
   $("#ovsrc").textContent = `Demo workspace · ${fmt(n)} simulated calls · seed ${run.seed}`;
   const deg = q.fail_closed.engine_degraded_pass + q.fail_closed.generator_degraded_pass;
-  out.append(h("div", { class: "tiles" },
+  out.append(h("div", { class: "tiles six" },
     tile("Calls verified", fmt(n), `${fmt(st.n_events)} events`),
     tile("Violation rate", pct(st.fail_rate.rate), `95% CI ${pct(st.fail_rate.lo)} – ${pct(st.fail_rate.hi)}`, "var(--fail)"),
     tile("Review queue", fmt(st.status.UNKNOWN || 0), `${pct(st.unknown_rate.rate)} of calls need a person`, "var(--unk)"),

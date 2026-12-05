@@ -77,7 +77,7 @@ svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-l
 .search{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;margin:0 auto;width:min(420px,40vw);height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:13px;box-sizing:border-box}
 .search svg{width:15px;height:15px}.search span{flex:1}.search:hover{border-color:var(--faint)}
 .top-r{display:flex;align-items:center;gap:10px}
-.env{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
+.env{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--surface)}
 .env i{width:6px;height:6px;border-radius:50%;background:var(--pass)}
 .icon-btn{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink2)}
 .icon-btn svg{width:16px;height:16px}.icon-btn:hover{border-color:var(--faint)}
@@ -410,3 +410,7 @@ tbody tr.click:hover{background:var(--surface2)}
 }
 
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
+
+.tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.tiles.six{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#ovwait{color:var(--muted);font-size:13px;margin:0 0 12px}
