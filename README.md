@@ -219,6 +219,11 @@ paraphrases, and a TEST pool committed *after* the lexicon was frozen (`git log`
   40%, call precision is 99.9 / 89.0 / 80.3 / 66.3%, recall 100 / 98.5 / 96.6 / 94.0%, and
   UNKNOWN 1.1 / 4.3 / 6.1 / 11.4%. ASR noise up to 30% of utterances keeps precision at 99.6%
   and recall at 100%.
+- **Real text check** ([docs/REAL_DATA.md](docs/REAL_DATA.md)): the tagger was run on 4,005 real outbound call
+  transcripts (CallCenterEN, CC BY-NC 4.0; no speaker labels, so no call verdicts). Recording-notice matches were
+  20 of 20 correct but recall was about 60%; payment detection was 0 of 20 because "card number" meant a Medicare
+  card. Read by one reviewer (the AI assistant), small samples. The lexicon was not changed afterwards.
+  Reproduce with `python tools/real_text_scan.py <folder>`; the data is not included.
 
 **Throughput**: 100,000 calls, 1,205,587 events, 137.8 MB JSONL, read from disk, parsed,
 verified and cross-call finalised (best of 2 runs):
