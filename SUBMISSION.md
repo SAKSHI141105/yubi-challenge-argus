@@ -28,7 +28,7 @@ Each rule is a finite-trace temporal property compiled into a constant-memory mo
 - Same input and policy give the same audit hash. **Cryptography:** a SHA-256 hash chain detects an edit, deletion or reorder at the exact entry; HMAC-SHA256 receipts bind a verdict to its transcript and policy hash. Limits: a cut tail shows only against the published head hash; receipts need the server key.
 - A language guard sends unreadable (non-English) text to UNKNOWN, never PASS; Hindi is opt-in.
 - Edges tested: off-by-one turns, time-zone boundaries, Unicode tricks, negation, ASR typos, tail loss, tampered logs.
-- 390 tests plus 5 documented limitations (strict xfail). Mutation testing: 28/28 bugs caught.
+- 394 tests plus 5 documented limitations (strict xfail). Mutation testing: 28/28 bugs caught.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 i7, 16 CPUs, Windows 11, CPython 3.13.14. Seeded synthetic data, labels **by construction**, 20% unseen wording; real accuracy will differ.

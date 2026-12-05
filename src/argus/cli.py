@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -229,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("serve", help="start Argus Studio, the local web app")
     s.add_argument("--host", default="127.0.0.1", help="bind address (use 0.0.0.0 inside Docker)")
-    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")), help="listen port (default 8000, or $PORT)")
     s.set_defaults(fn=cmd_serve)
     return p
 

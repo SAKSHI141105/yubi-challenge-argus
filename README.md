@@ -149,7 +149,7 @@ port 8000. It is not run in CI.
 |---|---|
 | `make run` | install + lint + demo + verify-audit + replay (the one command) |
 | `make app` | start Argus Studio, the web app, on http://localhost:8000 |
-| `make test` | full suite: 390 tests + 5 strict-xfail documented limitations, about 1 min |
+| `make test` | full suite: 394 tests + 5 strict-xfail documented limitations, about 1 min |
 | `make test-fast` | everything except the slow-marked tests |
 | `make lint` | static policy/lexicon checks |
 | `make bench` | 100k-call throughput benchmark, 1 vs N worker processes |
@@ -242,7 +242,7 @@ p95 323 µs, p99 433 µs with the tag cache cleared before every call. With a wa
 53 µs. Uncached tagging is 12.6 µs per utterance (p50). The warm-cache hit ratio (91.7%) is
 inflated by template reuse in synthetic data, so the cold numbers are the honest ones.
 
-**Verifier testing**: 390 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
+**Verifier testing**: 394 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
 generator) plus 1,400 random property cases comparing the streaming engine with the independent
 oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and tagger killed.
 
@@ -265,6 +265,19 @@ Dockerfile        pinned container
 
 Runtime dependencies: `PyYAML==6.0.2`, `tzdata==2024.2`. No network access at run time, and
 no numerical libraries: all statistics are implemented and unit-tested in `stats.py`.
+
+## Public demo (optional)
+
+Argus is local-first: by default nothing leaves your machine. To host a read-only demo for reviewers,
+run the container with `ARGUS_HOSTED=1` and the platform's `$PORT`:
+
+```
+docker run -p 8000:8000 -e ARGUS_HOSTED=1 argus:1.0.0 python -m argus serve --host 0.0.0.0
+```
+
+In hosted mode the policy is read-only, uploads are limited to 5 MB, and the header says
+"Public demo · synthetic data only" instead of claiming privacy. There is no login, so do not
+host it with real call data.
 
 ## Limitations (stated, and pinned by strict-xfail tests where testable)
 

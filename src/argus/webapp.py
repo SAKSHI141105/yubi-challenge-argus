@@ -27,6 +27,7 @@ API (JSON in, JSON out):
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
@@ -56,6 +57,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/app.css": ("app.css", "text/css; charset=utf-8")}
 MAX_BODY = 64 * 1024 * 1024
+HOSTED_MAX_BODY = 5 * 1024 * 1024   # public demo: smaller uploads
 MAX_SIM_CALLS = 20_000
 MAX_BATCHES = 4
 SPEAKER_ALIASES = {"agent": "agent", "ai": "agent", "bot": "agent", "assistant": "agent",
@@ -130,6 +132,10 @@ def local_iso(ts: float, tz: Optional[str]) -> Optional[str]:
 class Studio:
     def __init__(self) -> None:
         self.lock = threading.Lock()
+        # ARGUS_HOSTED=1 marks a shared public demo: the policy is read-only and uploads are small,
+        # because there is no login and every visitor shares one server.
+        self.hosted = os.environ.get("ARGUS_HOSTED") == "1"
+        self.max_body = HOSTED_MAX_BODY if self.hosted else MAX_BODY
         self.base = load_engine()
         self.engine = self.base
         self.policy_text = Path(DEFAULT_POLICY).read_text(encoding="utf-8")
@@ -167,10 +173,15 @@ class Studio:
     def policy_info(self) -> dict:
         e = self.engine
         return {"yaml": self.policy_text, "version": e.policy.version, "digest": e.policy.digest,
-                "custom": self.custom, "rules": self.rule_list(e), "warnings": list(e.policy.warnings),
+                "custom": self.custom, "hosted": self.hosted, "rules": self.rule_list(e), "warnings": list(e.policy.warnings),
                 "raw": yaml.safe_load(self.policy_text), "intents": sorted(e.tagger.lexicon.intents)}
 
+    def _no_edit_when_hosted(self) -> None:
+        if self.hosted:
+            raise BadRequest("The public demo uses a fixed policy shared by all visitors. Run Argus locally to edit it.")
+
     def set_policy(self, body: dict) -> dict:
+        self._no_edit_when_hosted()
         if "raw" in body:
             raw = body["raw"]
             text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True, width=100)
@@ -193,6 +204,7 @@ class Studio:
         return {"ok": True, **self.policy_info()}
 
     def reset_policy(self) -> dict:
+        self._no_edit_when_hosted()
         with self.lock:
             self.engine = self.base
             self.policy_text = Path(DEFAULT_POLICY).read_text(encoding="utf-8")
@@ -560,8 +572,8 @@ def make_handler(studio: Studio):
 
         def _body(self) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > MAX_BODY:
-                raise BadRequest(f"request too large (limit {MAX_BODY // (1024 * 1024)} MB)")
+            if n > studio.max_body:
+                raise BadRequest(f"request too large (limit {studio.max_body // (1024 * 1024)} MB)")
             raw = self.rfile.read(n) if n else b"{}"
             try:
                 obj = json.loads(raw.decode("utf-8"))
@@ -575,7 +587,7 @@ def make_handler(studio: Studio):
             """Read and discard the request body. Replying without reading it can make
             the OS reset the connection (seen on Windows) before the client reads the reply."""
             n = int(self.headers.get("Content-Length") or 0)
-            if 0 < n <= MAX_BODY:
+            if 0 < n <= studio.max_body:
                 self.rfile.read(n)
 
         def _route(self, method: str) -> None:

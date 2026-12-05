@@ -119,7 +119,15 @@ function renderSideFoot() {
     h("div", {}, "Policy ", h("b", { class: POLICY.custom ? "custom" : "" }, (POLICY.custom ? "custom · " : "") + POLICY.version)),
     h("div", { class: "mono", style: "font-size:11px" }, `${POLICY.rules.length} rules · ${POLICY.digest.slice(0, 12)}`));
 }
-async function refreshPolicy() { POLICY = await api("/api/policy"); renderSideFoot(); return POLICY; }
+async function refreshPolicy() { POLICY = await api("/api/policy"); renderSideFoot(); markHosted(); return POLICY; }
+// A shared public demo must not claim to be private: say what it is, and warn about uploads.
+function markHosted() {
+  if (!POLICY || !POLICY.hosted || markHosted.done) return;
+  markHosted.done = true;
+  const pill = $(".env");
+  if (pill) { pill.lastChild.textContent = "Public demo \u00b7 synthetic data only"; pill.title = "Shared public demo. Do not upload real call data. Uploads are processed in server memory and are not stored. The policy is read-only here."; }
+  const hint = $("#page-batch .hint"); if (hint) hint.textContent = "Public demo: use synthetic data only. Files are processed in server memory and are not stored.";
+}
 const sevOf = (id) => (POLICY && (POLICY.rules.find(r => r.id === id) || {}).severity) || "medium";
 
 // ================================================================ call rendering (inspector + drawer)
