@@ -215,3 +215,20 @@ def test_ml_never_changes_the_verdict(studio):
     assert res["verdict"]["status"] == "PASS"            # the rules alone pass it ...
     assert res["ml"]["recommend_review"]                 # ... the ML sends it to a human
     assert any(f["intent"] == "distress" for f in res["ml"]["flags"])
+
+
+def test_unknown_post_path_drains_its_body_and_stays_reliable():
+    """A POST to an unknown path used to reply without reading the body, which could
+    reset the connection before the client read the 404 (flaky on Windows)."""
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Studio()))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    big = json.dumps({"x": "y" * 500_000}).encode()
+    try:
+        for _ in range(25):
+            req = urllib.request.Request(base + "/api/nope", data=big, headers={"Content-Type": "application/json"})
+            with pytest.raises(urllib.error.HTTPError) as exc:
+                urllib.request.urlopen(req, timeout=30)
+            assert exc.value.code == 404
+    finally:
+        srv.shutdown()

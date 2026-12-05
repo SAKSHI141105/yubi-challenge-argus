@@ -571,6 +571,13 @@ def make_handler(studio: Studio):
                 raise BadRequest("request body must be a JSON object")
             return obj
 
+        def _drain(self) -> None:
+            """Read and discard the request body. Replying without reading it can make
+            the OS reset the connection (seen on Windows) before the client reads the reply."""
+            n = int(self.headers.get("Content-Length") or 0)
+            if 0 < n <= MAX_BODY:
+                self.rfile.read(n)
+
         def _route(self, method: str) -> None:
             path = self.path.split("?", 1)[0]
             try:
@@ -606,9 +613,12 @@ def make_handler(studio: Studio):
                               "/api/audit/verify": studio.audit_verify, "/api/receipt/verify": studio.receipt_verify,
                               "/api/review/decide": studio.review_decide}
                     if path == "/api/policy/reset":
+                        self._drain()
                         return self._json(200, studio.reset_policy())
                     if path in routes:
                         return self._json(200, routes[path](self._body()))
+                if method == "POST":
+                    self._drain()
                 self._json(404, {"error": "not found"})
             except BadRequest as exc:
                 self._json(400, {"error": str(exc)})
