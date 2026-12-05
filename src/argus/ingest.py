@@ -10,7 +10,10 @@ Guarantees
   * the reorder buffer is capped; on overflow it is flushed in order and the
     call is flagged ``buffer_overflow`` + ``seq_gap`` (never silently merged);
   * conflicting metadata values make that field unknown (order-independent)
-    and raise ``meta_conflict``.
+    and raise ``meta_conflict``;
+  * if the telephony layer attests ``expected_events`` and the number of
+    released events differs, ``count_mismatch`` is raised. This is the only
+    way to detect loss of a call's final events.
 
 Any integrity flag makes the call *degraded*; see verdict.build_verdict.
 """
@@ -28,6 +31,7 @@ FLAG_REJECTED = "rejected_events"
 FLAG_OVERFLOW = "buffer_overflow"
 FLAG_EMPTY = "empty_call"
 FLAG_META_CONFLICT = "meta_conflict"
+FLAG_COUNT_MISMATCH = "count_mismatch"
 
 
 class CallState:
@@ -140,6 +144,9 @@ class StreamProcessor:
             self._flush(st)
         if st.n_released == 0:
             st.flags.add(FLAG_EMPTY)
+        expected = st.meta.get("expected_events") if "expected_events" not in st.meta_conflicted else None
+        if expected is not None and expected != st.n_released:  # MUT: expected != st.n_released -> expected == st.n_released
+            st.flags.add(FLAG_COUNT_MISMATCH)  # attested count disagrees: events lost (incl. the tail) or injected
         return st
 
     def close_all(self) -> list[CallState]:

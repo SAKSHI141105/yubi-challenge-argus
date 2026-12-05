@@ -21,6 +21,10 @@ META_TYPES: dict[str, type] = {
     "tz": str,
     "dnc": bool,
     "campaign": str,
+    # Optional completeness attestation from the telephony layer: the number of
+    # events the call produced. Without it, loss of the FINAL events of a call
+    # is undetectable (a truncated call looks like a shorter call).
+    "expected_events": int,
 }
 
 MAX_TEXT_CHARS = 200_000  # hostile-input guard; longer texts are quarantined
@@ -56,6 +60,7 @@ class CallMeta:
     tz: Optional[str] = None
     dnc: Optional[bool] = None
     campaign: Optional[str] = None
+    expected_events: Optional[int] = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +177,9 @@ def parse_meta(raw: Mapping[str, Any]) -> dict[str, Any]:
             continue
         if typ is bool:
             if isinstance(val, bool):
+                out[name] = val
+        elif typ is int:
+            if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
                 out[name] = val
         elif isinstance(val, str) and val.strip() and len(val) <= MAX_ID_CHARS:
             out[name] = val
