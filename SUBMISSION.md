@@ -2,7 +2,7 @@
 **Candidate Name:** Sakshi Pareek
 **Institution & Roll Identifier:** Vellore Institute of Technology, Vellore | 23BCT0183
 **GitHub Repository Link:** https://github.com/SAKSHI141105/yubi-challenge-argus
-**Target Commit Hash:** 8d1fa7b7d1422028099915b19040d4ba3069480c (code freeze; later commits change only documentation)
+**Target Commit Hash:** f3397bfb1896d82c244fbab6e4a2a8a43d0277ac (code freeze; later commits change only documentation)
 
 ## 1. Problem Definition
 An AI agent makes about 100,000 calls a day. For each we must say whether it followed the rules (disclosure, consent, hours, do-not-call, stops, distress, contact cap), report trustworthy violation rates, and alarm when a new version gets worse. The data is hostile: noisy, out of order, duplicated, missing, unseen wording. The worst failure is a call that passes when it should not.
