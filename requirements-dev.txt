@@ -1,0 +1,13 @@
+# Dev/test dependencies, every transitive dependency pinned explicitly.
+# Install with:  pip install --no-deps -r requirements-dev.txt && pip check
+-r requirements.txt
+pytest==8.3.3
+pluggy==1.5.0
+iniconfig==2.0.0
+packaging==24.1
+hypothesis==6.115.0
+attrs==24.2.0
+sortedcontainers==2.4.0
+exceptiongroup==1.2.2 ; python_version < "3.11"
+tomli==2.0.2 ; python_version < "3.11"
+colorama==0.4.6 ; sys_platform == "win32"

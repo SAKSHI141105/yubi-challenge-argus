@@ -1,0 +1,22 @@
+[project]
+name = "argus"
+version = "1.0.0"
+description = "Deterministic, statistically audited safety & invariant verifier for AI voice-agent calls"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PyYAML==6.0.2", "tzdata==2024.2"]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.3", "hypothesis==6.115.0"]
+
+[project.scripts]
+argus = "argus.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-q -p no:cacheprovider"
+markers = [
+    "slow: long-running statistical simulations (deselect with -m 'not slow')",
+]
+xfail_strict = true
