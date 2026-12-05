@@ -20,6 +20,7 @@
       <div class="grp">Monitor</div>
       <button data-page="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
       <button data-page="live"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>Live monitor<span class="dot-live"></span></button>
+      <button data-page="review"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M16 17l2 2 3.5-4"/></svg>Review queue<span class="count" id="navq"></span></button>
       <div class="grp">Investigate</div>
       <button data-page="check"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.5 11l1.8 1.8 3.4-3.6"/></svg>Call inspector</button>
       <button data-page="batch"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Batch audit</button>
@@ -51,6 +52,14 @@
           <p>Compliance health for the agent fleet: violation rates, regressions, review workload and data-integrity guarantees.</p></div>
           <div class="actions"><span class="badge neutral" id="ovsrc">Demo workspace</span><button class="btn" id="ovrefresh">Refresh</button></div></div>
         <div id="ovout"></div>
+      </section>
+
+      <!-- REVIEW QUEUE -->
+      <section class="page" id="page-review">
+        <div class="phead"><div><h1>Review queue</h1>
+          <p>Calls the engine could not prove compliant, most urgent first. Decide each one from the evidence; every decision is written to a tamper-evident log.</p></div>
+          <div class="actions"><span class="badge neutral" id="rvsrc"></span></div></div>
+        <div id="rvout"></div>
       </section>
 
       <!-- LIVE MONITOR -->

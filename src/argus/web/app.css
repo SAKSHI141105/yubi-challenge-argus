@@ -294,6 +294,40 @@ tbody tr.click:hover{background:var(--surface2)}
 .inc-i b{color:var(--fail)}.inc-i .t{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;color:var(--muted);float:right}
 .live-end{margin:6px 0 2px}
 
+/* ---------- review queue */
+.count{margin-left:auto;font-size:11px;font-weight:650;min-width:20px;text-align:center;padding:0 6px;border-radius:999px;background:var(--unk-soft);color:var(--unk);border:1px solid var(--unk-line)}
+.count:empty{display:none}
+.rv{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.rv-list{position:sticky;top:68px;max-height:calc(100vh - 90px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.rv-prog{padding:14px 16px;border-bottom:1px solid var(--line)}
+.rv-prog .top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:8px}
+.rv-items{overflow:auto;flex:1}
+.rv-item{display:block;padding:10px 16px;border-bottom:1px solid var(--line2);cursor:pointer;position:relative}
+.rv-item:hover{background:var(--surface2)}
+.rv-item.sel{background:var(--sunken);box-shadow:inset 3px 0 0 var(--accent)}
+.rv-item .l1{display:flex;align-items:center;gap:8px}
+.rv-item .l1 .mono{font-weight:600}
+.rv-item .l2{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.rv-item.done{opacity:.55}
+.prio{font-size:11px;font-weight:650;padding:0 6px;border-radius:5px;border:1px solid}
+.prio.hi{color:var(--fail);background:var(--fail-soft);border-color:var(--fail-line)}
+.prio.md{color:var(--unk);background:var(--unk-soft);border-color:var(--unk-line)}
+.prio.lo{color:var(--muted);background:var(--sunken);border-color:var(--line)}
+.dec{margin-left:auto;font-size:11px;font-weight:650}
+.dec.confirm_violation{color:var(--fail)}.dec.compliant{color:var(--pass)}.dec.escalate{color:var(--unk)}
+.rv-foot{padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rv-decide{position:sticky;top:60px;z-index:5;margin-bottom:16px;box-shadow:var(--shadow-lg)}
+.rv-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.rv-btns .btn{padding:9px 10px;flex-direction:column;gap:2px;line-height:1.25}
+.rv-btns .btn kbd{margin-top:2px}
+.rv-btns .b-fail{border-color:var(--fail-line);color:var(--fail)}.rv-btns .b-fail:hover{background:var(--fail-soft)}
+.rv-btns .b-pass{border-color:var(--pass-line);color:var(--pass)}.rv-btns .b-pass:hover{background:var(--pass-soft)}
+.rv-btns .b-unk{border-color:var(--unk-line);color:var(--unk)}.rv-btns .b-unk:hover{background:var(--unk-soft)}
+.rv-btns .btn.chosen{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rv-why{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--ink2)}
+.rv-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:50px 20px}
+@media (max-width:1100px){.rv{grid-template-columns:1fr}.rv-list{position:static;max-height:360px}.rv-decide{position:static}}
+
 /* ---------- proofs */
 .chain{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:6px 2px 4px}
 .blk{flex:none;width:170px;border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 10px;background:var(--surface2);font-size:11.5px;position:relative}

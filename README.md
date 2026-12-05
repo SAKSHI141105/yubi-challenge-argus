@@ -34,6 +34,7 @@ only the Python standard library: no new dependencies, and nothing leaves the ma
 | Page | What you can do |
 |---|---|
 | **Overview** | The home dashboard: calls verified, violation rate with its confidence interval, review queue, open incidents (regressions, live alarms, calls waiting for a person) and a per-rule health table. Click anything to open the evidence. |
+| **Review queue** | Where the calls the engine could not prove compliant go. Sorted by urgency (damaged data and critical rules first). A reviewer opens a call, reads the evidence and presses `1` confirm violation, `2` mark compliant or `3` escalate, then jumps to the next call (`J`/`K` to move). Every decision is appended to a SHA-256 hash-chained decision log that records the verdict hash and policy hash it was decided against, and can be verified or downloaded. |
 | **Live monitor** | Replays a call turn by turn, like a supervisor watching it live. Each guardrail starts as "Watching" and flips to **Breach** the moment its evidence appears, with an incident log and a verdict at the end. Optional text-to-speech reads the call aloud (browser voices, nothing leaves the machine). |
 | **Call inspector** | Paste a conversation (`Agent:` / `Customer:` / `System:` / `Tool: name {json}`), set the time zone, start time and do-not-call flag. You get the verdict, the broken rules with the reason, a chat view with the offending line highlighted, the intents on every line, a sealed receipt, and a print-ready PDF export. Eight examples cover every verdict. |
 | **Batch audit** | Drop a `.jsonl` or `.csv` file (any event order). Filter and search, open any call, and download the verdicts and the hash-chained audit log. |
@@ -143,7 +144,7 @@ unavailable there (see Limitations).
 |---|---|
 | `make run` | install + lint + demo + verify-audit + replay (the one command) |
 | `make app` | start Argus Studio, the web app, on http://localhost:8000 |
-| `make test` | full suite: 358 tests + 5 strict-xfail documented limitations, about 1 min |
+| `make test` | full suite: 363 tests + 5 strict-xfail documented limitations, about 1 min |
 | `make test-fast` | everything except the slow-marked tests |
 | `make lint` | static policy/lexicon checks |
 | `make bench` | 100k-call throughput benchmark, 1 vs N worker processes |
@@ -236,7 +237,7 @@ p95 323 µs, p99 433 µs with the tag cache cleared before every call. With a wa
 53 µs. Uncached tagging is 12.6 µs per utterance (p50). The warm-cache hit ratio (91.7%) is
 inflated by template reuse in synthetic data, so the cold numbers are the honest ones.
 
-**Verifier testing**: 358 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
+**Verifier testing**: 363 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
 generator) plus 1,400 random property cases comparing the streaming engine with the independent
 oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and tagger killed.
 

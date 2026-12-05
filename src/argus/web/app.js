@@ -90,7 +90,7 @@ $("#theme").addEventListener("click", toggleTheme);
 setThemeIcon();
 
 // ================================================================ navigation
-const PAGES = { overview: "Overview", live: "Live monitor", check: "Call inspector", batch: "Batch audit", fleet: "Analytics",
+const PAGES = { overview: "Overview", review: "Review queue", live: "Live monitor", check: "Call inspector", batch: "Batch audit", fleet: "Analytics",
   policy: "Policies", proofs: "Audit & proofs", lab: "Sentence lab", how: "Documentation" };
 function go(page) {
   if (!PAGES[page]) page = "overview";
@@ -102,6 +102,7 @@ function go(page) {
   if (page === "policy") loadPolicy();
   if (page === "overview") loadOverview();
   if (page === "live") initLive();
+  if (page === "review") initReview();
   if (page === "proofs") initProofs();
   if (page === "fleet" && LAST_SIM && !$("#fleetout .tiles")) { $("#fleetout").innerHTML = ""; $("#fleetout").append(renderFleet(LAST_SIM)); }
   window.scrollTo(0, 0);
@@ -567,6 +568,7 @@ $("#ovrefresh").addEventListener("click", async (ev) => { const b = ev.target.cl
 function renderOverview(d) {
   const out = $("#ovout"); out.innerHTML = "";
   const S = d.summary, st = S.status, n = st.n_calls, q = S.quality, run = S.run;
+  if (!RV) $("#navq").textContent = st.status.UNKNOWN || "";
   $("#ovsrc").textContent = `Demo workspace · ${fmt(n)} simulated calls · seed ${run.seed}`;
   const deg = q.fail_closed.engine_degraded_pass + q.fail_closed.generator_degraded_pass;
   out.append(h("div", { class: "tiles" },
@@ -583,7 +585,7 @@ function renderOverview(d) {
     inc.push(["var(--fail)", `${t.rule} regression in ${t.version}`, `${sevOf(t.rule)} rule · ${pct(t.rate0, 1)} → ${pct(t.rate, 1)} of calls · adjusted p = ${t.p_adj.toExponential(1)}`, "fleet", "Investigate"]);
   for (const r of S.cusum.results.filter(r => r.alarm_position !== null))
     inc.push(["var(--fail)", `Live alarm on ${r.rule} (${r.scope})`, `CUSUM crossed its threshold ${pct(r.alarm_position, 0)} of the way through the period`, "fleet", "View chart"]);
-  inc.push(["var(--unk)", `${fmt(st.status.UNKNOWN || 0)} calls waiting for review`, "Compliance could not be proven, so they are held for a person instead of passing", "fleet", "Open queue"]);
+  inc.push(["var(--unk)", `${fmt(st.status.UNKNOWN || 0)} calls waiting for review`, "Compliance could not be proven, so they are held for a person instead of passing", "review", "Open queue"]);
   if (d.ml && d.ml.missed_bad_calls_flagged.n) inc.push(["var(--unk)", `ML flagged ${d.ml.missed_bad_calls_flagged.k} calls the rules missed`, "Unseen wording the vocabulary does not cover. Review only, never an automatic verdict.", "fleet", "Details"]);
   inc.push([deg ? "var(--fail)" : "var(--pass)", deg ? `${deg} damaged calls passed` : "No damaged call was passed", `${fmt(q.fail_closed.generator_degraded)} calls had lost events or missing metadata; all were held back`, "how", "How"]);
   const incCard = h("div", { class: "card" }, h("div", { class: "card-h" }, h("h2", {}, "Open incidents"), h("span", { class: "badge crit" }, `${inc.filter(x => x[0] === "var(--fail)").length} critical`)),
@@ -624,6 +626,108 @@ function renderOverview(d) {
   out.append(h("div", { class: "card" }, h("div", { class: "card-h" }, h("h2", {}, "Rule health"), h("span", { class: "hint", style: "margin:0" }, `change: ${S.drift.baseline} → newer version`)),
     h("div", { class: "tablewrap", style: "max-height:none" }, h("table", {}, h("thead", {}, h("tr", {}, ["Rule", "Title", "Severity", "Rate", "95% CI", "Change", "Status"].map(x => h("th", {}, x)))), body))));
 }
+
+// ================================================================ review queue
+const DECISION_TEXT = { confirm_violation: "Violation confirmed", compliant: "Marked compliant", escalate: "Escalated" };
+let RV = null, RV_BUSY = false;
+const prioClass = (p) => p >= 12 ? "hi" : p >= 5 ? "md" : "lo";
+const prioText = (p) => p >= 12 ? "Urgent" : p >= 5 ? "Medium" : "Low";
+async function initReview(force) {
+  const out = $("#rvout");
+  if (RV && !force && out.childElementCount) { renderReview(); return; }
+  out.innerHTML = ""; out.append(h("div", { class: "rv" }, h("div", { class: "card skel-card", style: "height:420px" }, h("span", { class: "sk" }), h("span", { class: "sk", style: "width:70%" })), h("div", { class: "card skel-card", style: "height:420px" }, h("span", { class: "sk", style: "width:40%" }), h("span", { class: "sk" }))));
+  try {
+    let bid = LAST_SIM ? LAST_SIM.batch.batch : LAST_BATCH ? LAST_BATCH.id : null;
+    if (!bid) { await (SIM_PENDING || simulate({ calls: 5000, seed: 7, unseen_share: 0.2, regression: true })); bid = LAST_SIM.batch.batch; OV_DIRTY = true; }
+    let q;
+    try { q = await api(`/api/review/queue?batch=${bid}`); }
+    catch { await simulate({ calls: 5000, seed: 7, unseen_share: 0.2, regression: true }); bid = LAST_SIM.batch.batch; q = await api(`/api/review/queue?batch=${bid}`); }
+    RV = { batch: bid, items: q.items, decided: q.decided, head: q.head, entries: q.entries, idx: 0, cache: {}, note: "" };
+    const first = RV.items.findIndex(i => !RV.decided[i.call_id]); RV.idx = first < 0 ? 0 : first;
+    renderReview();
+  } catch (e) { out.innerHTML = ""; out.append(h("div", { class: "err" }, e.message)); }
+}
+function pendingCount() { return RV ? RV.items.filter(i => !RV.decided[i.call_id]).length : 0; }
+function updateNavCount() { $("#navq").textContent = RV ? (pendingCount() || "") : ""; }
+function renderReview() {
+  const out = $("#rvout"); out.innerHTML = "";
+  updateNavCount();
+  const total = RV.items.length, done = total - pendingCount();
+  $("#rvsrc").textContent = `${fmt(total)} calls waiting · batch ${RV.batch.slice(0, 6)}`;
+  const items = h("div", { class: "rv-items", id: "rvitems" });
+  RV.items.forEach((it, i) => {
+    const d = RV.decided[it.call_id];
+    items.append(h("div", { class: "rv-item" + (i === RV.idx ? " sel" : "") + (d ? " done" : ""), "data-i": i, onclick: () => { RV.idx = i; renderReview(); } },
+      h("div", { class: "l1" }, h("span", { class: "mono" }, it.call_id), h("span", { class: "prio " + prioClass(it.priority) }, prioText(it.priority)),
+        d ? h("span", { class: "dec " + d }, "✓ " + DECISION_TEXT[d]) : null),
+      h("div", { class: "l2" }, it.integrity.length ? it.integrity.map(f => h("span", { class: "flag", style: "font-size:10.5px" }, FLAG_TEXT[f] ? f : f)) : it.unknown_rules.slice(0, 4).map(r => h("span", { class: "rtag" }, r)),
+        !it.integrity.length && it.unknown_rules.length > 4 ? "+" + (it.unknown_rules.length - 4) : null, h("span", { style: "margin-left:auto" }, it.agent_version || ""))));
+  });
+  const list = h("div", { class: "card rv-list" },
+    h("div", { class: "rv-prog" }, h("div", { class: "top" }, h("b", {}, `${fmt(done)} of ${fmt(total)} reviewed`), h("span", { class: "muted" }, `${fmt(total - done)} left`)),
+      h("div", { class: "track" }, h("div", { class: "fill green", style: `width:${total ? 100 * done / total : 0}%` }))),
+    total ? items : h("div", { class: "rv-done" }, h("b", {}, "Nothing to review"), h("span", { class: "muted" }, "Every call in this batch was decided by the rules.")),
+    h("div", { class: "rv-foot" }, h("span", { title: "Head of the decision log" }, RV.entries ? `Log: ${RV.entries} entries · ${short(RV.head, 10)}` : "Decision log is empty"),
+      h("span", { class: "actions" }, h("button", { class: "btn sm", onclick: verifyReviewLog }, "Verify"), h("button", { class: "btn sm", onclick: async () => download("review-decisions.jsonl", await (await fetch("/api/review/log")).text()) }, "Download"))));
+  const detail = h("div", { id: "rvdetail" });
+  out.append(h("div", { class: "rv" }, list, detail));
+  const sel = $(".rv-item.sel", items); if (sel) sel.scrollIntoView({ block: "nearest" });
+  if (total) showReviewCall(); else detail.append(h("div", { class: "card empty" }, h("b", {}, "Queue is empty"), h("span", {}, "Run an Analytics simulation or a Batch audit to get calls that need review.")));
+}
+async function showReviewCall() {
+  const it = RV.items[RV.idx], box = $("#rvdetail");
+  box.innerHTML = ""; box.append(h("div", { class: "card skel-card" }, h("span", { class: "sk", style: "width:40%" }), h("span", { class: "sk" })));
+  let res = RV.cache[it.call_id];
+  try { if (!res) { res = await api(`/api/batch/${RV.batch}/call/${encodeURIComponent(it.call_id)}`); RV.cache[it.call_id] = res; } }
+  catch (e) { box.innerHTML = ""; box.append(h("div", { class: "err" }, e.message)); return; }
+  if (RV.items[RV.idx] !== it) return; // user moved on while loading
+  box.innerHTML = "";
+  const cur = RV.decided[it.call_id];
+  const why = it.integrity.length
+    ? h("div", { class: "rv-why" }, h("b", {}, "Held because the data is damaged:"), it.integrity.map(f => h("span", { class: "flag" }, FLAG_TEXT[f] || f)))
+    : h("div", { class: "rv-why" }, h("b", {}, "Could not be decided for:"), it.unknown_rules.map(r => h("span", { class: "rtag" }, r)));
+  const note = h("input", { type: "text", placeholder: "Optional note (kept in the decision log)", value: RV.note || "", "aria-label": "Note", oninput: (e) => { RV.note = e.target.value; } });
+  const btn = (key, cls, label, k) => h("button", { class: `btn ${cls}` + (cur === key ? " chosen" : ""), onclick: () => decide(key) }, h("span", {}, label), h("kbd", {}, k));
+  box.append(h("div", { class: "card rv-decide" },
+    h("div", { class: "card-h" }, h("h2", {}, it.call_id), h("span", { class: "hint", style: "margin:0" }, `${RV.idx + 1} of ${RV.items.length} · priority ${it.priority}`)),
+    why,
+    h("div", { class: "rv-btns" }, btn("confirm_violation", "b-fail", "Confirm violation", "1"), btn("compliant", "b-pass", "Mark compliant", "2"), btn("escalate", "b-unk", "Escalate", "3")),
+    note, h("p", { class: "hint" }, h("kbd", {}, "J"), " ", h("kbd", {}, "K"), " move · ", h("kbd", {}, "1"), h("kbd", {}, "2"), h("kbd", {}, "3"), " decide and jump to the next call")));
+  box.append(renderCall(res, { drawer: true }));
+}
+async function decide(decision) {
+  if (RV_BUSY || !RV || !RV.items.length) return;
+  const it = RV.items[RV.idx]; RV_BUSY = true;
+  try {
+    const r = await api("/api/review/decide", { batch: RV.batch, call_id: it.call_id, decision, note: RV.note || "" });
+    RV.decided[it.call_id] = decision; RV.head = r.head; RV.entries = r.entries; RV.note = "";
+    toast(`${DECISION_TEXT[decision]} · ${it.call_id}`);
+    const next = RV.items.findIndex((x, i) => i > RV.idx && !RV.decided[x.call_id]);
+    const any = next >= 0 ? next : RV.items.findIndex(x => !RV.decided[x.call_id]);
+    if (any >= 0) RV.idx = any;
+    renderReview();
+    if (pendingCount() === 0) toast("Queue cleared. Every decision is in the log.");
+  } catch (e) { toast(e.message); } finally { RV_BUSY = false; }
+}
+async function verifyReviewLog() {
+  try {
+    const text = await (await fetch("/api/review/log")).text();
+    if (!text) { toast("No decisions yet"); return; }
+    const r = await api("/api/audit/verify", { text });
+    toast(r.ok ? `Decision log intact · ${r.entries} entries` : `Log broken at entry ${r.bad_line - 1}`);
+  } catch (e) { toast(e.message); }
+}
+document.addEventListener("keydown", e => {
+  if (!$("#page-review").classList.contains("on") || !RV || !RV.items.length) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($("#pal").classList.contains("on") || $("#drawer").classList.contains("on")) return;
+  const move = (d) => { RV.idx = Math.max(0, Math.min(RV.items.length - 1, RV.idx + d)); renderReview(); };
+  if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); move(1); }
+  else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+  else if (e.key === "1") decide("confirm_violation");
+  else if (e.key === "2") decide("compliant");
+  else if (e.key === "3") decide("escalate");
+});
 
 // ================================================================ live monitor
 let LIVE_CUSTOM = null, LIVE_TOKEN = 0, LIVE_INIT = null, LIVE_SPEED = 1;
@@ -890,7 +994,7 @@ async function applyPolicy(body, msgBox, btn) {
     if (!r.ok) { msgBox.append(h("div", { class: "err" }, "Policy rejected; nothing changed:\n• " + r.errors.join("\n• "))); return; }
     await loadPolicy();
     msgBox.append(h("div", { class: "ok" }, `Applied. Policy ${r.version} (${r.digest.slice(0, 12)}) is now used everywhere. Re-run a check to see the effect.`));
-    OV_DIRTY = true; LAST_SIM = null;
+    OV_DIRTY = true; LAST_SIM = null; RV = null;
     toast("New policy active");
   } catch (e) { showErr(msgBox, e); } finally { busy(btn, false); }
 }
@@ -904,7 +1008,7 @@ $("#knobapply").addEventListener("click", (ev) => {
   applyPolicy({ raw }, $("#knobmsg"), ev.target);
 });
 $("#polapply").addEventListener("click", (ev) => applyPolicy({ yaml: $("#polyaml").value }, $("#polmsg"), ev.target));
-$("#polreset").addEventListener("click", async () => { await api("/api/policy/reset", {}); await loadPolicy(); $("#polmsg").innerHTML = ""; $("#knobmsg").innerHTML = ""; OV_DIRTY = true; LAST_SIM = null; toast("Shipped policy restored"); });
+$("#polreset").addEventListener("click", async () => { await api("/api/policy/reset", {}); await loadPolicy(); $("#polmsg").innerHTML = ""; $("#knobmsg").innerHTML = ""; OV_DIRTY = true; LAST_SIM = null; RV = null; toast("Shipped policy restored"); });
 
 // ================================================================ sentence lab
 const LAB_EX = [
@@ -994,7 +1098,7 @@ document.addEventListener("keydown", e => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "g") { G_AT = Date.now(); return; }
   if (Date.now() - G_AT < 1200) {
-    const m = { o: "overview", l: "live", i: "check", b: "batch", a: "fleet", p: "policy", r: "proofs", s: "lab", d: "how" }[e.key];
+    const m = { o: "overview", q: "review", l: "live", i: "check", b: "batch", a: "fleet", p: "policy", r: "proofs", s: "lab", d: "how" }[e.key];
     if (m) { go(m); G_AT = 0; }
   }
 });

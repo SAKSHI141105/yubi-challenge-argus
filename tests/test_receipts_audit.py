@@ -143,3 +143,62 @@ def test_audit_verify_rejects_empty_and_garbage(studio):
 def test_expired_batch_gives_a_clear_error(studio):
     with pytest.raises(BadRequest, match="expired"):
         studio.audit_log("nope")
+
+
+# ------------------------------------------------------------------ human review queue
+@pytest.fixture()
+def reviewed():
+    s = Studio()
+    d = s.simulate({"calls": 1000})
+    return s, d["batch"]["batch"]
+
+
+def test_queue_holds_only_unresolved_calls_most_urgent_first(reviewed):
+    s, bid = reviewed
+    q = s.review_queue(bid)
+    statuses = {r["call_id"]: r["status"] for r in s.batches[bid]["verdicts"] and
+                [{"call_id": c, "status": v.status} for c, v in s.batches[bid]["verdicts"].items()]}
+    assert q["items"] and all(statuses[i["call_id"]] == "UNKNOWN" for i in q["items"])
+    assert [i["priority"] for i in q["items"]] == sorted((i["priority"] for i in q["items"]), reverse=True)
+    assert q["entries"] == 0 and q["head"] == GENESIS
+
+
+def test_decisions_are_chained_and_verify(reviewed):
+    s, bid = reviewed
+    ids = [i["call_id"] for i in s.review_queue(bid)["items"][:3]]
+    for cid, dec in zip(ids, ("confirm_violation", "compliant", "escalate")):
+        r = s.review_decide({"batch": bid, "call_id": cid, "decision": dec, "note": "n"})
+    v = verify_lines(s.review_log().splitlines(keepends=True))
+    assert v.ok and v.entries == 3 and v.head == r["head"] == s.review_queue(bid)["head"]
+    assert s.review_queue(bid)["decided"][ids[1]] == "compliant"
+
+
+def test_editing_a_decision_breaks_the_log(reviewed):
+    s, bid = reviewed
+    ids = [i["call_id"] for i in s.review_queue(bid)["items"][:3]]
+    for cid in ids:
+        s.review_decide({"batch": bid, "call_id": cid, "decision": "escalate"})
+    lines = s.review_log().splitlines(keepends=True)
+    lines[1] = lines[1].replace("escalate", "compliant")
+    r = verify_lines(lines)
+    assert not r.ok and r.bad_line == 2
+
+
+def test_bad_decisions_are_rejected(reviewed):
+    s, bid = reviewed
+    cid = s.review_queue(bid)["items"][0]["call_id"]
+    for body in ({"batch": bid, "call_id": cid, "decision": "approve"}, {"batch": bid, "call_id": "nope", "decision": "escalate"},
+                 {"batch": "gone", "call_id": cid, "decision": "escalate"}):
+        with pytest.raises(BadRequest):
+            s.review_decide(body)
+    assert s.review_log() == ""                              # nothing was recorded
+    with pytest.raises(BadRequest, match="expired"):
+        s.review_queue("gone")
+
+
+def test_decision_records_what_was_decided_on(reviewed):
+    s, bid = reviewed
+    cid = s.review_queue(bid)["items"][0]["call_id"]
+    p = s.review_decide({"batch": bid, "call_id": cid, "decision": "escalate", "note": "x" * 900})["entry"]["payload"]
+    v = s.batches[bid]["verdicts"][cid]
+    assert len(p["note"]) == 500 and p["verdict_sha256"] == receipts.sha256(v.to_dict()) and p["policy_sha256"] == s.engine.policy.digest

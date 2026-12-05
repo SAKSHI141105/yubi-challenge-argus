@@ -20,6 +20,9 @@ API (JSON in, JSON out):
   GET  /api/batch/<id>/audit  the batch's hash-chained audit log (JSONL)
   POST /api/audit/verify      {"text": str} -> chain check, first broken entry, chain preview
   POST /api/receipt/verify    {"receipt": obj, "transcript"?: str} -> is the sealed verdict intact?
+  GET  /api/review/queue?batch=<id>   calls held for human review, most urgent first
+  POST /api/review/decide     {"batch","call_id","decision","note"?} -> appended to the decision log
+  GET  /api/review/log        the hash-chained decision log (JSONL)
 """
 from __future__ import annotations
 
@@ -39,7 +42,7 @@ import yaml
 from . import __version__
 from .adapters.formats import iter_records_text, records_from_object
 from . import receipts
-from .audit_log import GENESIS, verify_lines, write_log
+from .audit_log import GENESIS, entry_hash, verify_lines, write_log
 from .dsl import PolicyError, compile_policy
 from .evaluate import analyze, audit_header, showcase
 from .features import split_clauses
@@ -136,6 +139,9 @@ class Studio:
         self._ml = None
         self._ml_ready = threading.Event()
         self.receipt_key = receipts.load_key()
+        self.review_lines: list[str] = []      # human decisions, as a hash-chained log
+        self.review_head = GENESIS
+        self.review_decided: dict[str, str] = {}
         threading.Thread(target=self._train_ml, daemon=True).start()
 
     def _train_ml(self) -> None:
@@ -436,6 +442,56 @@ class Studio:
                 e["seq"] = i
         return receipts.check(self.receipt_key, rec, events, self.engine.policy.digest)
 
+    # human review queue -----------------------------------------------------
+    SEVERITY_WEIGHT = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+    DECISIONS = ("confirm_violation", "compliant", "escalate")
+
+    def review_queue(self, bid: str) -> dict:
+        b = self.batches.get(bid)
+        if b is None:
+            raise BadRequest("this batch has expired; run it again")
+        weight = {r.id: self.SEVERITY_WEIGHT.get(r.severity, 1) for r in b["engine"].policy.rules}
+        items = []
+        for cid in b["order"]:
+            v = b["verdicts"][cid]
+            if v.status != "UNKNOWN":
+                continue
+            unknown = sorted(v.unknown_rules)
+            priority = sum(weight.get(r, 1) for r in unknown) + (3 if v.integrity else 0)
+            items.append({"call_id": cid, "unknown_rules": unknown, "integrity": list(v.integrity), "priority": priority,
+                          "agent_version": v.agent_version, "n_events": v.n_events})
+        items.sort(key=lambda x: (-x["priority"], x["call_id"]))
+        with self.lock:
+            decided = {k: v for k, v in self.review_decided.items() if any(i["call_id"] == k for i in items)}
+        return {"batch": bid, "items": items, "decided": decided, "head": self.review_head, "entries": len(self.review_lines)}
+
+    def review_decide(self, body: dict) -> dict:
+        b = self.batches.get(body.get("batch"))
+        if b is None:
+            raise BadRequest("this batch has expired; run it again")
+        cid, decision = body.get("call_id"), body.get("decision")
+        if cid not in b["verdicts"]:
+            raise BadRequest("unknown call in this batch")
+        if decision not in self.DECISIONS:
+            raise BadRequest("decision must be one of: " + ", ".join(self.DECISIONS))
+        note = str(body.get("note") or "").strip()[:500]
+        v = b["verdicts"][cid]
+        payload = {"call_id": cid, "decision": decision, "note": note, "reviewer": str(body.get("reviewer") or "reviewer")[:60],
+                   "verdict_status": v.status, "verdict_sha256": receipts.sha256(v.to_dict()),
+                   "policy_sha256": b["engine"].policy.digest, "at": datetime.now().isoformat(timespec="seconds")}
+        with self.lock:
+            n = len(self.review_lines)
+            h = entry_hash(self.review_head, n, "review", payload)
+            line = {"i": n, "kind": "review", "payload": payload, "prev": self.review_head, "hash": h}
+            self.review_lines.append(json.dumps(line, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n")
+            self.review_head = h
+            self.review_decided[cid] = decision
+            return {"ok": True, "entry": line, "head": h, "entries": n + 1, "decided": len(self.review_decided)}
+
+    def review_log(self) -> str:
+        with self.lock:
+            return "".join(self.review_lines)
+
     def explain(self, body: dict) -> dict:
         text = str(body.get("text", ""))
         speaker = body.get("speaker", "agent")
@@ -514,6 +570,12 @@ def make_handler(studio: Studio):
                 if method == "GET" and path == "/api/ml":
                     m = studio.ml
                     return self._json(200, m.evaluate() if m is not None else {"error": "model unavailable"})
+                if method == "GET" and path == "/api/review/queue":
+                    from urllib.parse import parse_qs
+                    qs = parse_qs(self.path.partition("?")[2])
+                    return self._json(200, studio.review_queue((qs.get("batch") or [""])[0]))
+                if method == "GET" and path == "/api/review/log":
+                    return self._send(200, studio.review_log().encode("utf-8"), "application/x-ndjson; charset=utf-8")
                 if method == "GET" and path == "/api/examples":
                     return self._json(200, studio.examples())
                 if method == "GET" and path.startswith("/api/batch/"):
@@ -525,7 +587,8 @@ def make_handler(studio: Studio):
                 if method == "POST":
                     routes = {"/api/policy": studio.set_policy, "/api/check": studio.check, "/api/batch": studio.batch,
                               "/api/simulate": studio.simulate, "/api/explain": studio.explain,
-                              "/api/audit/verify": studio.audit_verify, "/api/receipt/verify": studio.receipt_verify}
+                              "/api/audit/verify": studio.audit_verify, "/api/receipt/verify": studio.receipt_verify,
+                              "/api/review/decide": studio.review_decide}
                     if path == "/api/policy/reset":
                         return self._json(200, studio.reset_policy())
                     if path in routes:
