@@ -10,7 +10,7 @@ Turn counting: every non-system event advances the dialogue turn counter by
 one (both agent and customer). System events take the turn of the most recent
 dialogue event and never advance it.
 
-Lines tagged ``# MUT: a -> b`` are mutation points for tools/mutate.py.
+Lines carrying a trailing MUT comment are mutation points for tools/mutate.py.
 """
 from __future__ import annotations
 

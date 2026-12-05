@@ -147,6 +147,33 @@ def evaluate_calls(calls: Iterable[dict], engine: Engine, workers: int = 1, chun
     return results
 
 
+def _eval_lines(lines: list[str]) -> list[CallResult]:
+    assert _WORKER_ENGINE is not None
+    return evaluate_lines_local(lines, _WORKER_ENGINE)
+
+
+def evaluate_lines_local(lines: Iterable[str], engine: Engine) -> list[CallResult]:
+    """Format-(a) JSONL lines (one complete call per line), parsed and evaluated here."""
+    from .adapters.formats import iter_jsonl
+    out: list[CallResult] = []
+    for line in lines:
+        out.extend(evaluate_records(iter_jsonl([line]), engine))
+    return out
+
+
+def evaluate_lines(lines: Iterable[str], engine: Engine, workers: int = 1, chunk_size: int = 2000) -> list[CallResult]:
+    """Partition raw call lines across processes; JSON parsing happens in the
+    workers, so the parent only reads bytes (no pickled dicts on the way in)."""
+    if workers <= 1:
+        return evaluate_lines_local(lines, engine)
+    results: list[CallResult] = []
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker,
+                             initargs=(engine.policy_path, engine.lexicon_path)) as pool:
+        for part in pool.map(_eval_lines, _chunks(lines, chunk_size)):
+            results.extend(part)
+    return results
+
+
 def run(records: Iterable[tuple], engine: Engine, stats: Optional[RunStats] = None) -> list[Verdict]:
     return finalize(evaluate_records(records, engine, stats), engine.policy)
 

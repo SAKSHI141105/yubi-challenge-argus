@@ -80,6 +80,21 @@ def test_buffer_overflow_flushes_with_gap_flag():
     assert [e.seq for e in released] == list(range(1, 12))  # in order, each exactly once
 
 
+def test_buffer_cap_boundary_is_exact():
+    """Exactly `cap` held events is allowed; the (cap+1)-th triggers the flush."""
+    sp = StreamProcessor(lambda cid: (lambda ev: None), buffer_cap=8)
+    for s in range(1, 9):
+        sp.push_event(Event("c", s, float(s), "agent", "x"))
+    assert "buffer_overflow" not in sp.state("c").flags and len(sp.state("c").buffer) == 8
+    sp.push_event(Event("c", 0, 0.0, "agent", "x"))  # the missing seq arrives: everything drains, no flags
+    st = sp.close("c")
+    assert st.flags == set() and st.n_released == 9
+    sp2 = StreamProcessor(lambda cid: (lambda ev: None), buffer_cap=8)
+    for s in range(1, 10):
+        sp2.push_event(Event("c", s, float(s), "agent", "x"))
+    assert "buffer_overflow" in sp2.state("c").flags
+
+
 def test_dropped_events_keep_monotone_violations(engine):
     c = make_call(BASE8 + [("agent", "You will be arrested."), ("agent", "", {"tool": "waive_fee", "args": {"amount": 5000}})])
     del c["events"][4]

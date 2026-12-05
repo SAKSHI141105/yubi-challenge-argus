@@ -107,6 +107,9 @@ def test_osa_distance(a, b, expected):
     ("identity verified", "system", {"identity_verified"}),
     ("Please stop callling me", "customer", {"stop_request"}),  # repeated chars collapsed
     ("As per our policy you can pay later", "agent", set()),    # no_fuzz guard: policy != police
+    ("It is not that we send the police", "agent", set()),      # negator exactly 3 tokens before: suppressed
+    ("It is not true that we send the police", "agent", {"threat"}),  # 4 tokens before: outside the window
+    ("Listen you idiat", "agent", {"abuse"}),                   # 5-char token (minimum length) is fuzzed
 ])
 def test_tagger_cases(tagger, text, speaker, intents_expected):
     got = tagger.tag(text, speaker) - {"consent_cue", "ai_disclosure_cue", "stop_ack_cue", "escalation_cue"}

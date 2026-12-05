@@ -238,7 +238,7 @@ class Tagger:
     # -- ASR noise recovery -------------------------------------------------
     def _correct_uncached(self, tok: str) -> str:
         lex = self.lexicon
-        if len(tok) < lex.min_token_len or tok in self.vocab or tok in lex.no_fuzz or not tok.isalpha():
+        if len(tok) < lex.min_token_len or tok in self.vocab or tok in lex.no_fuzz or not tok.isalpha():  # MUT: len(tok) < lex.min_token_len -> len(tok) <= lex.min_token_len
             return tok
         cands: set[str] = set()
         for key in {tok} | _deletes(tok):
@@ -246,7 +246,7 @@ class Tagger:
             if hit:
                 cands |= hit
         cands = {w for w in cands if osa_distance_le1(tok, w)}
-        if len(cands) == 1:
+        if len(cands) == 1:  # MUT: len(cands) == 1 -> len(cands) >= 1
             return next(iter(cands))
         return tok  # none or ambiguous: never guess
 
@@ -269,7 +269,7 @@ class Tagger:
                     if speaker not in self._speakers[intent]:
                         continue
                     if negatable and lex.negation_window:
-                        window = toks[max(0, i - lex.negation_window):i]
+                        window = toks[max(0, i - lex.negation_window):i]  # MUT: i - lex.negation_window -> i - lex.negation_window + 1
                         if any(w in lex.negators for w in window):
                             continue
                     out.append((intent, " ".join(phrase)))
