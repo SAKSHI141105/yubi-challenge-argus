@@ -72,6 +72,7 @@ const FLAG_TEXT = {
   rejected_events: "malformed lines in the input", buffer_overflow: "too many out-of-order events",
   empty_call: "no events at all", meta_conflict: "contradictory call metadata",
   count_mismatch: "event count disagrees with the phone system",
+  unsupported_language: "the call contains a language Argus cannot read",
 };
 
 // ================================================================ theme

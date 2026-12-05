@@ -20,6 +20,7 @@ from .dsl import Policy, load_policy
 from .engine import CallMonitor
 from .features import Tagger, load_lexicon
 from .ingest import DEFAULT_BUFFER_CAP, CallState, StreamProcessor
+from .language import FLAG_UNSUPPORTED_LANGUAGE, LanguageGuard
 from .verdict import CallResult, finalize
 from .schema import Verdict
 
@@ -56,13 +57,16 @@ class RunStats:
     attributed_rejects: int = 0
 
 
-def _result(st: CallState, mon: CallMonitor) -> CallResult:
+def _result(st: CallState, mon: CallMonitor, guard: Optional[LanguageGuard] = None) -> CallResult:
     meta = st.call_meta()
+    flags = set(st.flags)
+    if guard is not None and guard.unsupported:
+        flags.add(FLAG_UNSUPPORTED_LANGUAGE)  # text we cannot read must never PASS
     return CallResult(
         call_id=st.call_id,
         meta=meta,
         outcomes=mon.finish(meta),
-        integrity=sorted(st.flags),
+        integrity=sorted(flags),
         start_ts=mon.first.ts if mon.first is not None else None,
         first_seq=st.first_seq,
         n_events=st.n_released,
@@ -75,9 +79,17 @@ def evaluate_records(records: Iterable[tuple], engine: Engine, stats: Optional[R
                      buffer_cap: int = DEFAULT_BUFFER_CAP) -> list[CallResult]:
     """Streaming evaluation of an interleaved record stream (any arrival order)."""
     monitors: dict[str, CallMonitor] = {}
+    guards: dict[str, LanguageGuard] = {}
 
     def sink_factory(call_id: str):
-        mon = monitors[call_id] = CallMonitor(engine.policy, engine.tagger.tag)
+        guard = guards[call_id] = LanguageGuard()
+        tag = engine.tagger.tag
+
+        def guarded_tag(text, speaker):
+            tags = tag(text, speaker)
+            guard.see(text, bool(tags))
+            return tags
+        mon = monitors[call_id] = CallMonitor(engine.policy, guarded_tag)
         return mon.feed
 
     sp = StreamProcessor(sink_factory, buffer_cap=buffer_cap)
@@ -96,7 +108,7 @@ def evaluate_records(records: Iterable[tuple], engine: Engine, stats: Optional[R
             else:
                 stats.attributed_rejects += 1
                 sp.reject(rec[1])
-    return [_result(st, monitors.pop(st.call_id)) for st in sp.close_all()]
+    return [_result(st, monitors.pop(st.call_id), guards.pop(st.call_id, None)) for st in sp.close_all()]
 
 
 # --- process-pool path ---------------------------------------------------------

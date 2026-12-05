@@ -149,7 +149,7 @@ port 8000. It is not run in CI.
 |---|---|
 | `make run` | install + lint + demo + verify-audit + replay (the one command) |
 | `make app` | start Argus Studio, the web app, on http://localhost:8000 |
-| `make test` | full suite: 363 tests + 5 strict-xfail documented limitations, about 1 min |
+| `make test` | full suite: 383 tests + 5 strict-xfail documented limitations, about 1 min |
 | `make test-fast` | everything except the slow-marked tests |
 | `make lint` | static policy/lexicon checks |
 | `make bench` | 100k-call throughput benchmark, 1 vs N worker processes |
@@ -242,7 +242,7 @@ p95 323 µs, p99 433 µs with the tag cache cleared before every call. With a wa
 53 µs. Uncached tagging is 12.6 µs per utterance (p50). The warm-cache hit ratio (91.7%) is
 inflated by template reuse in synthetic data, so the cold numbers are the honest ones.
 
-**Verifier testing**: 363 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
+**Verifier testing**: 383 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
 generator) plus 1,400 random property cases comparing the streaming engine with the independent
 oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and tagger killed.
 
@@ -278,6 +278,10 @@ no numerical libraries: all statistics are implemented and unit-tested in `stats
   candidate. Ambiguous tokens are left alone.
 - Losing the final event of a call is undetectable unless telephony attests `expected_events`.
 - Synthetic data is not real speech. Measured accuracy is accuracy on this generator.
+- English is the only fully supported language. Romanised Hindi is partly covered by the lexicon. Any
+  other language is caught by the language guard (`src/argus/language.py`): the call gets the
+  `unsupported_language` flag, can never PASS, and goes to the review queue. For real use, translate
+  first or add a lexicon for the language (`policies/lexicon.yaml`); the guard stays as the safety net.
 - The Dockerfile is verified by hand, not in CI. `make run` was also verified on a clean clone.
 
 See [docs/TRD.md](docs/TRD.md) for exact semantics, [docs/PRD.md](docs/PRD.md) for product
