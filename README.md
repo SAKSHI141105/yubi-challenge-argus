@@ -21,10 +21,53 @@ Python 3.13): **39 s** including virtualenv creation and install, **6 s** once i
 systems where Python 3 is called `python`, use `make run PY=python`. Without `make`, run
 `python3 run.py run`.
 
+## Argus Studio: the web app
+
+```
+make app
+```
+
+Then open **http://localhost:8000**. (`python3 run.py app` without make; `make app PY=python` where
+Python 3 is called `python`.) It's a local, offline web app on top of the same engine, using
+only the Python standard library: no new dependencies, and nothing leaves the machine.
+
+| Page | What you can do |
+|---|---|
+| **Live call check** | Type or paste a conversation (`Agent:` / `Customer:` / `System:` / `Tool: name {json}`), set the time zone, start time and do-not-call flag, and press Verify. You get PASS / FAIL / UNKNOWN, the broken rules with the reason, and the transcript as a chat with the offending line highlighted and the intents detected on every line. Eight ready-made examples cover every verdict. |
+| **Batch audit** | Drop a `.jsonl` or `.csv` file (any event order). Every call is verified. Filter and search the results, click a call to see why, and download `verdicts.jsonl` with its audit hash. |
+| **Fleet monitor** | Simulate up to 20,000 calls with known ground truth. See violation rates with exact intervals, accuracy on unseen wording, the version-regression test, the live CUSUM alarm chart and the ML second opinion's effect, then drill into any call. |
+| **Policy studio** | Change thresholds (disclosure deadline, calling window, waiver limit, daily cap…) or edit the YAML and apply it live. Every page uses the new policy at once. Invalid or impossible rules are rejected with the reason, and the old policy stays active. |
+| **Sentence lab** | See how one sentence is read: clause split, typo repair, negation, intents, the rules they feed, and the ML model's scores. |
+
+### ML second opinion
+
+The word list (lexicon) is exact and explainable but misses unseen paraphrases. Argus adds a
+small **multinomial logistic-regression text classifier** (word, bigram and character n-gram
+features, class-balanced, trained with Adagrad, pure Python, deterministic). It looks for
+risk statements the lexicon missed: distress, stop requests, threats, false legal claims,
+"are you a robot?", and so on. If it finds one, the call is **recommended for human review.
+It can never remove a violation or mark a call compliant**, so the fail-closed guarantee is
+unchanged (tested).
+
+It's trained on the SEEN + HELD wording pools only and tested on the TEST pool, which was
+written after the lexicon freeze, with zero overlap (tested). Measured results:
+
+- **Sentence level** (47 unseen test sentences, 29 of them risk statements): precision 87.5% (14/16,
+  exact 95% CI 62–98%), recall 48% (14/29, CI 29–67%). The test set is small, so the intervals
+  are wide.
+- **Call level** (5,000-call demo, seed 7): it flags **44 of 106** calls built from unseen TEST
+  wording that contain a violation the rules missed (42%, CI 32–52%). It flags **1 of 2,445**
+  truly clean calls that the rules passed (0.04%). Calls built from HELD wording are excluded
+  from this figure because the model was trained on those sentences (it flags 119/119 of them,
+  which would be a leaked, meaningless number).
+- Honest caveat: one design change (class balancing) was made after seeing the first TEST
+  result (recall 31% → 48%), so the TEST figure is slightly optimistic.
+
 Docker alternative:
 
 ```
 docker build -t argus:1.0.0 . && docker run --rm argus:1.0.0
+docker run --rm -p 8000:8000 argus:1.0.0 python -m argus serve --host 0.0.0.0   # the web app
 ```
 
 The Dockerfile is not run in CI. It pins the base image tag and every package, and it lints
@@ -66,6 +109,12 @@ unavailable there (see Limitations).
 
  reference.py: an independent whole-trace oracle. Property tests require it to agree
  with the streaming engine on random rules and random traces.
+
+ ml.SecondOpinion: logistic-regression classifier run on every utterance AFTER the verdict.
+ It can only add "recommend human review"; it never changes a verdict.
+
+ webapp.py (Argus Studio): browser  --JSON-->  stdlib HTTP server  -->  the same Engine,
+ policy hot-swap (compile + static checks before activation), batch store, ML second opinion
 ```
 
 ## Commands
@@ -73,7 +122,8 @@ unavailable there (see Limitations).
 | Command | What it does |
 |---|---|
 | `make run` | install + lint + demo + verify-audit + replay (the one command) |
-| `make test` | full suite: 315 tests + 5 strict-xfail documented limitations, ~38 s |
+| `make app` | start Argus Studio, the web app, on http://localhost:8000 |
+| `make test` | full suite: 337 tests + 5 strict-xfail documented limitations, about 1 min |
 | `make test-fast` | everything except the slow-marked tests |
 | `make lint` | static policy/lexicon checks |
 | `make bench` | 100k-call throughput benchmark, 1 vs N worker processes |
@@ -84,6 +134,7 @@ unavailable there (see Limitations).
 CLI (`python -m argus ...` inside `.venv`, or `python run.py argus ...`):
 
 ```
+argus serve --port 8000                                          # Argus Studio web app
 argus check calls.jsonl --out out/check [--fail-on-violation]   # evaluate your own data
 argus explain "Nobody will be arrested" --speaker agent          # show how one utterance is tagged
 argus lint                                                       # static policy checks
@@ -165,7 +216,7 @@ p95 323 µs, p99 433 µs with the tag cache cleared before every call. With a wa
 53 µs. Uncached tagging is 12.6 µs per utterance (p50). The warm-cache hit ratio (91.7%) is
 inflated by template reuse in synthetic data, so the cold numbers are the honest ones.
 
-**Verifier testing**: 315 tests (unit, golden, invariant, metamorphic, adversarial, data and
+**Verifier testing**: 337 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
 generator) plus 1,400 random property cases comparing the streaming engine with the independent
 oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and tagger killed.
 
@@ -174,7 +225,9 @@ oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and t
 ```
 src/argus/        schema, timeutil, features (tagger), dsl, engine, ingest, verdict,
                   reference (oracle), adapters/, pipeline, generator, stats, metrics,
-                  audit_log, evaluate, report, cli
+                  audit_log, evaluate, report, cli,
+                  webapp (Argus Studio server), ml (second-opinion classifier)
+src/argus/web/    index.html, app.css, app.js: the Studio front end (no framework, offline)
 policies/         rules.yaml (14 rules), lexicon.yaml (frozen)
 data/             wording.yaml (SEEN/HELD pools), wording_test.yaml (TEST pool)
 tests/            golden, property, invariants, metamorphic, adversarial, unit, data/generator
@@ -189,6 +242,8 @@ no numerical libraries: all statistics are implemented and unit-tested in `stats
 
 ## Limitations (stated, and pinned by strict-xfail tests where testable)
 
+- The ML second opinion is trained on 135 sentences. It recovers part of the paraphrase gap
+  (above), but it is a small model with wide error bars, not a language model.
 - Lexical intent tagging does not understand unseen paraphrases (see the slice table). This is
   the main accuracy limit, and it is mitigated by fail-closed UNKNOWN and soft cues, not solved.
 - A negator within 3 tokens suppresses an intent. An adversary can exploit that ("not

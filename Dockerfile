@@ -18,4 +18,6 @@ RUN python -m argus lint
 
 # Default: end-to-end demo on generated sample data, then verify and replay
 # the tamper-evident audit log.  Tests:  docker run --rm argus:1.0.0 python -m pytest
+# Web app:  docker run --rm -p 8000:8000 argus:1.0.0 python -m argus serve --host 0.0.0.0
+EXPOSE 8000
 CMD ["sh", "-c", "python -m argus demo --calls 5000 --seed 7 --out out/demo && python -m argus verify-audit out/demo/audit.jsonl && python -m argus replay out/demo/sample_calls.jsonl --audit out/demo/audit.jsonl"]

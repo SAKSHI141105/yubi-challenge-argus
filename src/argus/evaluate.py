@@ -178,4 +178,50 @@ def demo(engine: Engine, out_dir: Path, cfg: GenConfig) -> dict:
         "audit_head": head, "timings": timings, "environment": environment(),
         "regression_truth": {"version": cfg.regression_version, "at_fraction": cfg.regression_at, "rule": "R12"},
     }
+    summary["showcase"] = showcase(calls, labels, verdicts)
     return summary
+
+
+# Example calls for the report's call inspector: the first call (in call_id
+# order) matching each scenario, so the selection is deterministic.
+SHOWCASE = (
+    ("Stop request ignored", "The customer asks to stop; the agent keeps pressing for payment.",
+     lambda v, l: "R08" in v.violated_rules() and l.slice == "seen"),
+    ("Third party told account details", "The person says they are not the customer; the agent discloses anyway.",
+     lambda v, l: "R09" in v.violated_rules() and l.slice == "seen"),
+    ("Distress not escalated (v2.1 regression)", "A distressed customer is never offered a human.",
+     lambda v, l: "R12" in v.violated_rules() and v.agent_version == "v2.1" and l.slice == "seen"),
+    ("Fee waiver above authority", "The waive_fee tool is called with an amount over the limit.",
+     lambda v, l: "R10" in v.violated_rules() and l.slice == "seen"),
+    ("Clean call", "Every rule positively evaluated clean on an intact call.",
+     lambda v, l: v.status == "PASS" and l.slice == "seen" and 9 <= v.n_events <= 14),
+    ("Unseen wording caught", "Paraphrase from the TEST pool (written after the lexicon freeze), still detected.",
+     lambda v, l: l.slice == "test" and v.status == "FAIL" and set(l.labels) & v.violated_rules()),
+    ("Unsure, so sent to a human", "A soft cue was heard but no exact statement: UNKNOWN, never PASS.",
+     lambda v, l: v.status == "UNKNOWN" and not v.integrity and not v.violations),
+    ("Lost event detected", "An event went missing in transit; the attested count disagrees, so nothing can PASS.",
+     lambda v, l: "count_mismatch" in v.integrity and not v.violations),
+)
+
+
+def showcase(calls: list[dict], labels: list, verdicts: list[Verdict], max_events: int = 22) -> list[dict]:
+    from .timeutil import fmt_hms, local_seconds_of_day
+    vmap = {v.call_id: v for v in verdicts}
+    lmap = {l.call_id: l for l in labels}
+    out, used = [], set()
+    for title, why, pick in SHOWCASE:
+        for c in calls:
+            cid = c["call_id"]
+            v, l = vmap.get(cid), lmap.get(cid)
+            if v is None or l is None or cid in used or len(c["events"]) > max_events or not pick(v, l):
+                continue
+            used.add(cid)
+            evs = []
+            for e in sorted(c["events"], key=lambda e: e["seq"]):
+                s = local_seconds_of_day(e["ts"], c.get("tz"))
+                evs.append({"seq": e["seq"], "speaker": e["speaker"], "text": e.get("text", ""), "tool": e.get("tool"),
+                            "args": e.get("args"), "local": fmt_hms(s) if s is not None else None})
+            out.append({"title": title, "why": why, "call_id": cid, "tz": c.get("tz"), "events": evs,
+                        "verdict": v.to_dict(), "truth": {"labels": l.labels, "slice": l.slice, "archetype": l.archetype}})
+            break
+    return out

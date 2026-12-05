@@ -175,6 +175,12 @@ def cmd_replay(args) -> int:
     return 1
 
 
+def cmd_serve(args) -> int:
+    from .webapp import serve
+    serve(args.host, args.port)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="argus", description="Deterministic safety verifier for AI voice-agent calls")
     p.add_argument("--version", action="version", version=f"argus {__version__}")
@@ -220,6 +226,11 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("input")
     r.add_argument("--audit", required=True)
     r.set_defaults(fn=cmd_replay)
+
+    s = sub.add_parser("serve", help="start Argus Studio, the local web app")
+    s.add_argument("--host", default="127.0.0.1", help="bind address (use 0.0.0.0 inside Docker)")
+    s.add_argument("--port", type=int, default=8000)
+    s.set_defaults(fn=cmd_serve)
     return p
 
 

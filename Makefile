@@ -5,10 +5,13 @@
 
 PY = python3
 
-.PHONY: run all install test test-fast lint bench latency sensitivity mutate docker-build docker-run clean
+.PHONY: run app docker-app all install test test-fast lint bench latency sensitivity mutate docker-build docker-run clean
 
 run:
 	$(PY) run.py run
+
+app:
+	$(PY) run.py app
 
 all: run test
 
@@ -41,6 +44,9 @@ docker-build:
 
 docker-run: docker-build
 	docker run --rm argus:1.0.0
+
+docker-app: docker-build
+	docker run --rm -p 8000:8000 argus:1.0.0 python -m argus serve --host 0.0.0.0 --port 8000
 
 clean:
 	$(PY) -c "import shutil; [shutil.rmtree(p, ignore_errors=True) for p in ('out', '.mutants')]"

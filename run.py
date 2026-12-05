@@ -2,6 +2,7 @@
 """Cross-platform bootstrap used by the Makefile (and usable without make).
 
     python3 run.py run          pinned install into .venv + end-to-end demo
+    python3 run.py app          start Argus Studio, the web app, on http://localhost:8000
     python3 run.py test         full test suite
     python3 run.py test-fast    fast suite (used by the mutation harness)
     python3 run.py <tool>       bench | latency | sensitivity | mutate
@@ -63,6 +64,8 @@ def main(argv: list[str]) -> None:
         sh(py, "-m", "argus", "demo", "--calls", "5000", "--seed", "7", "--out", "out/demo", *extra, env=env)
         sh(py, "-m", "argus", "verify-audit", "out/demo/audit.jsonl", env=env)
         sh(py, "-m", "argus", "replay", "out/demo/sample_calls.jsonl", "--audit", "out/demo/audit.jsonl", env=env)
+    elif target == "app":
+        sh(py, "-m", "argus", "serve", *extra, env=env)
     elif target == "test":
         sh(py, "-m", "pytest", *extra, env=env)
     elif target == "test-fast":
