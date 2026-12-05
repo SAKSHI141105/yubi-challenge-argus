@@ -33,11 +33,31 @@ only the Python standard library: no new dependencies, and nothing leaves the ma
 
 | Page | What you can do |
 |---|---|
-| **Live call check** | Type or paste a conversation (`Agent:` / `Customer:` / `System:` / `Tool: name {json}`), set the time zone, start time and do-not-call flag, and press Verify. You get PASS / FAIL / UNKNOWN, the broken rules with the reason, and the transcript as a chat with the offending line highlighted and the intents detected on every line. Eight ready-made examples cover every verdict. |
-| **Batch audit** | Drop a `.jsonl` or `.csv` file (any event order). Every call is verified. Filter and search the results, click a call to see why, and download `verdicts.jsonl` with its audit hash. |
-| **Fleet monitor** | Simulate up to 20,000 calls with known ground truth. See violation rates with exact intervals, accuracy on unseen wording, the version-regression test, the live CUSUM alarm chart and the ML second opinion's effect, then drill into any call. |
-| **Policy studio** | Change thresholds (disclosure deadline, calling window, waiver limit, daily cap…) or edit the YAML and apply it live. Every page uses the new policy at once. Invalid or impossible rules are rejected with the reason, and the old policy stays active. |
-| **Sentence lab** | See how one sentence is read: clause split, typo repair, negation, intents, the rules they feed, and the ML model's scores. |
+| **Overview** | The home dashboard: calls verified, violation rate with its confidence interval, review queue, open incidents (regressions, live alarms, calls waiting for a person) and a per-rule health table. Click anything to open the evidence. |
+| **Live monitor** | Replays a call turn by turn, like a supervisor watching it live. Each guardrail starts as "Watching" and flips to **Breach** the moment its evidence appears, with an incident log and a verdict at the end. Optional text-to-speech reads the call aloud (browser voices, nothing leaves the machine). |
+| **Call inspector** | Paste a conversation (`Agent:` / `Customer:` / `System:` / `Tool: name {json}`), set the time zone, start time and do-not-call flag. You get the verdict, the broken rules with the reason, a chat view with the offending line highlighted, the intents on every line, a sealed receipt, and a print-ready PDF export. Eight examples cover every verdict. |
+| **Batch audit** | Drop a `.jsonl` or `.csv` file (any event order). Filter and search, open any call, and download the verdicts and the hash-chained audit log. |
+| **Analytics** | Simulate up to 20,000 calls with known ground truth: rates with exact intervals, accuracy on unseen wording, the version-regression test, the live CUSUM alarm and the ML second opinion's effect. |
+| **Policies** | Change thresholds or edit the YAML and apply it live. Invalid or impossible rules are rejected with the reason and the old policy stays active. |
+| **Audit & proofs** | Verify an audit log and then try to break it: flip a verdict, delete or swap an entry, cut the tail. The page shows the exact entry where the chain breaks. Verify a call receipt and watch the seal fail when it is edited. |
+| **Sentence lab** | How one sentence is read: clauses, typo repair, negation, intents, the rules they feed, and the ML model's scores. |
+
+`Ctrl K` opens a command palette (jump to a page, inspect an example, replay a call, run a
+simulation) and there is a light and a dark theme.
+
+### Cryptography: what is used and what it proves
+
+| Mechanism | Used for | Detects |
+|---|---|---|
+| **SHA-256 hash chain** (`audit_log.py`) | Every verdict is an entry whose hash covers the previous entry's hash. | Editing, deleting or reordering any entry (every hash after it stops matching). A cut tail is caught only by comparing the head hash with the published one. The log has no wall-clock times, so the same input and policy always reproduce the same head hash. |
+| **HMAC-SHA256 receipts** (`receipts.py`) | Each inspected call gets a receipt binding the verdict to the SHA-256 of the transcript and of the policy. | Changing the status, the violated rules, the transcript or the policy after the fact. |
+
+Limits, stated plainly. A hash chain cannot detect a tail cut on its own, so the head hash has to
+be recorded somewhere else (the UI shows exactly this case). HMAC is a shared-secret seal, so
+only the server that holds the key can check receipts (`ARGUS_RECEIPT_KEY`, or a random key per
+run). For outside auditors a production system would anchor the head hash to a timestamping
+service and use public-key signatures (for example Ed25519 with the key in a KMS). The receipt
+format would not change. None of this makes a verdict *correct*; it makes it *provable later*.
 
 ### ML second opinion
 
@@ -123,7 +143,7 @@ unavailable there (see Limitations).
 |---|---|
 | `make run` | install + lint + demo + verify-audit + replay (the one command) |
 | `make app` | start Argus Studio, the web app, on http://localhost:8000 |
-| `make test` | full suite: 337 tests + 5 strict-xfail documented limitations, about 1 min |
+| `make test` | full suite: 358 tests + 5 strict-xfail documented limitations, about 1 min |
 | `make test-fast` | everything except the slow-marked tests |
 | `make lint` | static policy/lexicon checks |
 | `make bench` | 100k-call throughput benchmark, 1 vs N worker processes |
@@ -216,7 +236,7 @@ p95 323 µs, p99 433 µs with the tag cache cleared before every call. With a wa
 53 µs. Uncached tagging is 12.6 µs per utterance (p50). The warm-cache hit ratio (91.7%) is
 inflated by template reuse in synthetic data, so the cold numbers are the honest ones.
 
-**Verifier testing**: 337 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
+**Verifier testing**: 358 tests (unit, golden, invariant, metamorphic, adversarial, web app, ML, data and
 generator) plus 1,400 random property cases comparing the streaming engine with the independent
 oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and tagger killed.
 
@@ -225,7 +245,7 @@ oracle. Mutation testing: **28/28** mutants of the engine, ingest, verdict and t
 ```
 src/argus/        schema, timeutil, features (tagger), dsl, engine, ingest, verdict,
                   reference (oracle), adapters/, pipeline, generator, stats, metrics,
-                  audit_log, evaluate, report, cli,
+                  audit_log, receipts, evaluate, report, cli,
                   webapp (Argus Studio server), ml (second-opinion classifier)
 src/argus/web/    index.html, app.css, app.js: the Studio front end (no framework, offline)
 policies/         rules.yaml (14 rules), lexicon.yaml (frozen)

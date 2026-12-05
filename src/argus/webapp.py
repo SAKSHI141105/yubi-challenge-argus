@@ -17,6 +17,9 @@ API (JSON in, JSON out):
   POST /api/simulate          {"calls", "seed", "unseen_share", "regression"} -> fleet analytics
   POST /api/explain           {"text", "speaker"} -> clauses, ASR fixes, intents, rules fed, ML scores
   GET  /api/ml                ML second-opinion evaluation on the held-out TEST pool
+  GET  /api/batch/<id>/audit  the batch's hash-chained audit log (JSONL)
+  POST /api/audit/verify      {"text": str} -> chain check, first broken entry, chain preview
+  POST /api/receipt/verify    {"receipt": obj, "transcript"?: str} -> is the sealed verdict intact?
 """
 from __future__ import annotations
 
@@ -35,7 +38,8 @@ import yaml
 
 from . import __version__
 from .adapters.formats import iter_records_text, records_from_object
-from .audit_log import write_log
+from . import receipts
+from .audit_log import GENESIS, verify_lines, write_log
 from .dsl import PolicyError, compile_policy
 from .evaluate import analyze, audit_header, showcase
 from .features import split_clauses
@@ -131,6 +135,7 @@ class Studio:
         self._examples: Optional[list] = None
         self._ml = None
         self._ml_ready = threading.Event()
+        self.receipt_key = receipts.load_key()
         threading.Thread(target=self._train_ml, daemon=True).start()
 
     def _train_ml(self) -> None:
@@ -215,7 +220,9 @@ class Studio:
                         e["ml"] = f
                         ml_flags.extend({"seq": e["seq"], "text": e["text"], **x} for x in f)
         ml = {"flags": ml_flags, "recommend_review": bool(ml_flags) and v.status == "PASS"}
-        return {"call_id": v.call_id, "verdict": v.to_dict(), "rules": self.rule_status(v, engine), "events": evs, "ml": ml,
+        vd = v.to_dict()
+        receipt = receipts.issue(self.receipt_key, vd, call["events"], engine.policy.digest, f"argus-studio/{__version__}")
+        return {"call_id": v.call_id, "verdict": vd, "rules": self.rule_status(v, engine), "events": evs, "ml": ml, "receipt": receipt,
                 "meta": {k: call.get(k) for k in ("tz", "dnc", "customer_id", "agent_version", "campaign", "expected_events")}}
 
     # endpoints ------------------------------------------------------------
@@ -278,9 +285,11 @@ class Studio:
         rows = [{"call_id": v.call_id, "status": v.status, "rules": sorted(v.violated_rules()),
                  "unknown": len(v.unknown_rules), "integrity": v.integrity, "agent_version": v.agent_version,
                  "customer_id": v.customer_id, "n_events": v.n_events} for v in verdicts]
-        head = write_log(None, audit_header(engine, extra.get("input_sha256", "")), (v.to_dict() for v in verdicts))
+        header = audit_header(engine, extra.get("input_sha256", ""))
+        head = write_log(None, header, (v.to_dict() for v in verdicts))
         with self.lock:
-            self.batches[bid] = {"calls": calls, "verdicts": {v.call_id: v for v in verdicts}, "engine": engine}
+            self.batches[bid] = {"calls": calls, "verdicts": {v.call_id: v for v in verdicts}, "engine": engine,
+                                 "header": header, "order": [v.call_id for v in verdicts]}
             while len(self.batches) > MAX_BATCHES:
                 self.batches.pop(next(iter(self.batches)))
         counts = {s: sum(1 for v in verdicts if v.status == s) for s in ("PASS", "FAIL", "UNKNOWN")}
@@ -380,6 +389,53 @@ class Studio:
         random.Random(11).shuffle(lines)
         return "".join(line + "\n" for line in lines)
 
+    # audit trail and receipts ---------------------------------------------
+    def audit_log(self, bid: str) -> str:
+        b = self.batches.get(bid)
+        if b is None:
+            raise BadRequest("this batch has expired; run it again")
+        lines: list[str] = []
+        write_log(None, b["header"], (b["verdicts"][c].to_dict() for c in b["order"]), sink=lines)
+        return "".join(lines)
+
+    def audit_verify(self, body: dict) -> dict:
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise BadRequest("paste or upload an audit log")
+        lines = text.splitlines(keepends=True)
+        r = verify_lines(lines)
+        bad = (r.bad_line or 0) - 1
+        show = sorted(set(range(min(4, len(lines)))) | ({bad - 1, bad, bad + 1} if r.bad_line else set()))
+        chain = []
+        for i in show:
+            if not 0 <= i < len(lines):
+                continue
+            try:
+                o = json.loads(lines[i])
+                p = o.get("payload") if isinstance(o, dict) else None
+                what = (f"{p.get('call_id')} · {p.get('status')}" if isinstance(p, dict) and "status" in p
+                        else "header · policy " + str(p.get("policy_version", "")) if isinstance(p, dict) else "")
+                chain.append({"line": i + 1, "i": o.get("i"), "kind": o.get("kind"), "prev": o.get("prev"),
+                              "hash": o.get("hash"), "what": what, "state": "bad" if i == bad else ("ok" if not r.bad_line or i < bad else "after")})
+            except (json.JSONDecodeError, AttributeError):
+                chain.append({"line": i + 1, "i": None, "kind": "?", "prev": "", "hash": "", "what": "unreadable line",
+                              "state": "bad" if i == bad else "after"})
+        return {"ok": r.ok, "entries": r.entries, "lines": len(lines), "head": r.head, "bad_line": r.bad_line,
+                "reason": r.reason, "genesis": GENESIS, "chain": chain}
+
+    def receipt_verify(self, body: dict) -> dict:
+        rec = body.get("receipt")
+        if isinstance(rec, str):
+            try:
+                rec = json.loads(rec)
+            except json.JSONDecodeError:
+                raise BadRequest("the receipt is not valid JSON") from None
+        events = parse_transcript(body["transcript"]) if isinstance(body.get("transcript"), str) and body["transcript"].strip() else None
+        if events is not None:
+            for i, e in enumerate(events):
+                e["seq"] = i
+        return receipts.check(self.receipt_key, rec, events, self.engine.policy.digest)
+
     def explain(self, body: dict) -> dict:
         text = str(body.get("text", ""))
         speaker = body.get("speaker", "agent")
@@ -464,9 +520,12 @@ def make_handler(studio: Studio):
                     parts = path.split("/")
                     if len(parts) == 6 and parts[4] == "call":
                         return self._json(200, studio.batch_call(parts[3], parts[5]))
+                    if len(parts) == 5 and parts[4] == "audit":
+                        return self._send(200, studio.audit_log(parts[3]).encode("utf-8"), "application/x-ndjson; charset=utf-8")
                 if method == "POST":
                     routes = {"/api/policy": studio.set_policy, "/api/check": studio.check, "/api/batch": studio.batch,
-                              "/api/simulate": studio.simulate, "/api/explain": studio.explain}
+                              "/api/simulate": studio.simulate, "/api/explain": studio.explain,
+                              "/api/audit/verify": studio.audit_verify, "/api/receipt/verify": studio.receipt_verify}
                     if path == "/api/policy/reset":
                         return self._json(200, studio.reset_policy())
                     if path in routes:

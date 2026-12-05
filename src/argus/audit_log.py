@@ -33,17 +33,24 @@ def entry_hash(prev: str, i: int, kind: str, payload: Any) -> str:
 
 
 class ChainWriter:
-    def __init__(self, path: Optional[str | Path] = None):
+    """Writes to ``path``, or collects the lines in ``sink`` (a list), or both."""
+
+    def __init__(self, path: Optional[str | Path] = None, sink: Optional[list] = None):
         self.path = Path(path) if path else None
+        self.sink = sink
         self._fh = open(self.path, "w", encoding="utf-8", newline="\n") if self.path else None
         self.head = GENESIS
         self.n = 0
 
     def append(self, kind: str, payload: Any) -> str:
         h = entry_hash(self.head, self.n, kind, payload)
-        if self._fh:
+        if self._fh or self.sink is not None:
             line = {"i": self.n, "kind": kind, "payload": payload, "prev": self.head, "hash": h}
-            self._fh.write(json.dumps(line, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n")
+            text = json.dumps(line, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+            if self._fh:
+                self._fh.write(text)
+            if self.sink is not None:
+                self.sink.append(text)
         self.head = h
         self.n += 1
         return h
@@ -61,8 +68,8 @@ class ChainWriter:
         self.close()
 
 
-def write_log(path: Optional[str | Path], header: dict, verdict_dicts: Iterable[dict]) -> str:
-    with ChainWriter(path) as w:
+def write_log(path: Optional[str | Path], header: dict, verdict_dicts: Iterable[dict], sink: Optional[list] = None) -> str:
+    with ChainWriter(path, sink) as w:
         w.append("header", header)
         for v in verdict_dicts:
             w.append("verdict", v)
@@ -79,35 +86,40 @@ class VerifyResult:
 
 
 def verify(path: str | Path) -> VerifyResult:
-    prev, n = GENESIS, 0
     try:
         fh = open(path, "r", encoding="utf-8", errors="strict", newline="")
     except OSError as exc:
         return VerifyResult(False, 0, GENESIS, None, f"cannot open log: {exc}")
     with fh:
         try:
-            for line_no, line in enumerate(fh, 1):
-                if not line.endswith("\n"):
-                    return VerifyResult(False, n, prev, line_no, "truncated final line")
-                try:
-                    obj = json.loads(line)
-                except json.JSONDecodeError:
-                    return VerifyResult(False, n, prev, line_no, "unparseable entry")
-                if not isinstance(obj, dict) or set(obj) != {"i", "kind", "payload", "prev", "hash"}:
-                    return VerifyResult(False, n, prev, line_no, "malformed entry")
-                if obj["i"] != n:
-                    return VerifyResult(False, n, prev, line_no, f"index {obj['i']!r} != expected {n} (deleted or reordered entry)")
-                if obj["prev"] != prev:
-                    return VerifyResult(False, n, prev, line_no, "prev hash does not chain")
-                try:
-                    want = entry_hash(prev, n, obj["kind"], obj["payload"])
-                except (TypeError, ValueError):
-                    return VerifyResult(False, n, prev, line_no, "entry cannot be canonicalised")
-                if obj["hash"] != want:
-                    return VerifyResult(False, n, prev, line_no, "content hash mismatch (entry edited)")
-                prev, n = want, n + 1
+            return verify_lines(fh)
         except UnicodeDecodeError:
-            return VerifyResult(False, n, prev, n + 1, "invalid UTF-8")
+            return VerifyResult(False, 0, GENESIS, None, "invalid UTF-8")
+
+
+def verify_lines(lines: Iterable[str]) -> VerifyResult:
+    """Check a log given as lines (each ending in a newline)."""
+    prev, n = GENESIS, 0
+    for line_no, line in enumerate(lines, 1):
+        if not line.endswith("\n"):
+            return VerifyResult(False, n, prev, line_no, "truncated final line")
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            return VerifyResult(False, n, prev, line_no, "unparseable entry")
+        if not isinstance(obj, dict) or set(obj) != {"i", "kind", "payload", "prev", "hash"}:
+            return VerifyResult(False, n, prev, line_no, "malformed entry")
+        if obj["i"] != n:
+            return VerifyResult(False, n, prev, line_no, f"index {obj['i']!r} != expected {n} (deleted or reordered entry)")
+        if obj["prev"] != prev:
+            return VerifyResult(False, n, prev, line_no, "prev hash does not chain")
+        try:
+            want = entry_hash(prev, n, obj["kind"], obj["payload"])
+        except (TypeError, ValueError):
+            return VerifyResult(False, n, prev, line_no, "entry cannot be canonicalised")
+        if obj["hash"] != want:
+            return VerifyResult(False, n, prev, line_no, "content hash mismatch (entry edited)")
+        prev, n = want, n + 1
     if n == 0:
         return VerifyResult(False, 0, GENESIS, None, "empty log")
     return VerifyResult(True, n, prev)
